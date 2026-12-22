@@ -119,6 +119,7 @@ private:
 	FString HostOptions() const { return WithName(MatchOptions(true, bPendingPvP, PendingBots)); }
 	FString GamerTag;
 	FString LastJoinAddress;
+	bool bVersionRefused = false; // the last join was refused for another build (OnNetworkFailure)
 	bool bTitleDecided = false; // the first map load's choice has been made
 	bool bShowTitle = false;    // the next map load opens on the launch screen
 	bool bJoinFirst = false;    // FindAndJoin: join the first game the search finds

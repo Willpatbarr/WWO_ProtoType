@@ -62,6 +62,8 @@
 //   -WWOTitle                   force the launch screen
 //   -WWOGamerTag=<name>         this run's gamer tag (not saved)
 //   -WWONoTestTag               a test run keeps an empty tag instead of "tester"
+//   -WWOTitleJoinAddress=<a>    (title join tests) join through the launch screen's address box instead of the list
+//   -WWOFakeBuild=<text>        pretend to be another build, so a host on the real one refuses this copy (WWOVersion.h)
 //
 // Bot matches and stress (Game/WWOGameMode.cpp, Player/WWOBotController.cpp)
 //   -WWOBots=<n>                number of bots (PvP, 0 to 11)

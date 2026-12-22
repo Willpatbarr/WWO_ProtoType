@@ -49,7 +49,8 @@ void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 	const FString Level = UGameplayStatics::GetCurrentLevelName(PC);
 	auto Quit = [] { UE_LOG(LogWWO, Display, TEXT("AutoTest title: done")); WWOTest::Exit(); };
 
-	// -WWOAutoTestTitleJoinFail: from the title, join an address nobody is hosting at. When the
+	// -WWOAutoTestTitleJoinFail: from the title, join an address nobody is hosting at (or, with
+	// -WWOTitleJoinAddress and -WWOFakeBuild, a real host on another build, which must refuse it). When the
 	// connection gives up, the game must be back on the launch screen (a freshly loaded start map)
 	// with the reason, not in a solo game.
 	static const bool bJoinFail = WWOSwitches::Has(TEXT("WWOAutoTestTitleJoinFail"));
@@ -62,7 +63,8 @@ void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 			if (TitleClock > 8.f && Launch)
 			{
 				FirstController = PC->GetUniqueID();
-				Net->JoinAddress(TEXT("127.0.0.1:7999"));
+				// -WWOTitleJoinAddress: a real host to be refused by (with -WWOFakeBuild: another build).
+				Net->JoinAddress(JoinTyped.IsEmpty() ? FString(TEXT("127.0.0.1:7999")) : JoinTyped);
 				Next();
 			}
 			break;
@@ -71,6 +73,11 @@ void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 			{
 				Check(Launch && PC->IsPaused() && PC->GetNetMode() == NM_Standalone && Net->Status.StartsWith(TEXT("Couldn't join")),
 					FString::Printf(TEXT("a join that fails comes back to the launch screen (%s; status \"%s\")"), Launch ? *Launch->DebugState() : TEXT("no launch screen"), *Net->Status));
+				FString Fake;
+				if (WWOSwitches::Value(TEXT("WWOFakeBuild="), Fake))
+				{
+					Check(Net->Status.Contains(TEXT("different version")), FString::Printf(TEXT("a host on another build refuses the join, and says why (\"%s\")"), *Net->Status));
+				}
 				Shot(TEXT("73_join_failed"));
 				Next();
 			}

@@ -1,5 +1,6 @@
 #include "Net/WWONetSubsystem.h"
 #include "WWOSwitches.h"
+#include "WWOVersion.h"
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
 #include "Misc/Paths.h"
@@ -222,6 +223,14 @@ void UWWONetSubsystem::OnNetworkFailure(UWorld* World, UNetDriver* Driver, ENetw
 	const bool bNeverJoined = Type == ENetworkFailure::PendingConnectionFailure || !World || World->GetNetMode() != NM_Client;
 	Status = bNeverJoined ? FString::Printf(TEXT("Couldn't join (%s)"), ENetworkFailure::ToString(Type))
 		: FString::Printf(TEXT("Lost the connection (%s)"), ENetworkFailure::ToString(Type));
+	// The engine follows a version refusal with a plain PendingConnectionFailure: keep the reason that says why.
+	if (bVersionRefused && Type == ENetworkFailure::PendingConnectionFailure) Type = ENetworkFailure::OutdatedClient;
+	if (Type == ENetworkFailure::OutdatedClient || Type == ENetworkFailure::OutdatedServer)
+	{
+		bVersionRefused = true;
+		// The host is on another build (WWOVersion.h): the engine's version check refused us.
+		Status = FString::Printf(TEXT("Couldn't join: the host has a different version of the game (yours is build %s). Everyone needs the same build"), *WWOVersion::Build());
+	}
 	bShowTitle = true; // either way the engine reloads the start map: open it on the launch screen
 	EndSession();
 	UE_LOG(LogWWO, Warning, TEXT("Net: network failure %s: %s"), ENetworkFailure::ToString(Type), *Error);
@@ -343,6 +352,7 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 		if (!Status.IsEmpty()) Line += TEXT(". ") + Status;
 		break;
 	}
+	Line += FString::Printf(TEXT(". Build %s"), *WWOVersion::Build());
 	// PvP: which team you're on.
 	if (bPvP)
 	{
@@ -542,6 +552,7 @@ void UWWONetSubsystem::JoinAddress(const FString& Address)
 	APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (!PC) return;
 	Status = TEXT("Joining ") + Address;
+	bVersionRefused = false;
 	bShowTitle = false;
 	UE_LOG(LogWWO, Display, TEXT("Net: joining %s"), *Address);
 	PC->ClientTravel(GamerTag.IsEmpty() ? Address : Address + TagOption(), TRAVEL_Absolute); // the host names you from it

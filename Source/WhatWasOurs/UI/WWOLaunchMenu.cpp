@@ -10,6 +10,7 @@
 #include "Systems/WWOSound.h"
 #include "Data/WWOData.h"
 #include "WWOTypes.h"
+#include "WWOVersion.h"
 #include "WhatWasOurs.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -468,6 +469,10 @@ UWidget* UWWOLaunchMenu::BuildTitle()
 	UOverlaySlot* KeysSlot = Whole->AddChildToOverlay(WWOUI::Spaced(WidgetTree, TEXT("Stick or mouse  move   ·   Cross or click  select"), WWOUI::Type::Caption, WWOUI::Faint, 120));
 	KeysSlot->SetHorizontalAlignment(HAlign_Center);
 	KeysSlot->SetVerticalAlignment(VAlign_Bottom);
+	// Bottom right: this build, so friends can check they all have the same one (WWOVersion.h).
+	UOverlaySlot* BuildSlot = Whole->AddChildToOverlay(WWOUI::Spaced(WidgetTree, TEXT("Build ") + WWOVersion::Build(), WWOUI::Type::Caption, WWOUI::Faint, 120));
+	BuildSlot->SetHorizontalAlignment(HAlign_Right);
+	BuildSlot->SetVerticalAlignment(VAlign_Bottom);
 	return Whole;
 }
 

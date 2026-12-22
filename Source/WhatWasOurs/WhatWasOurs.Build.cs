@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics;
+using System.IO;
 using UnrealBuildTool;
 
 public class WhatWasOurs : ModuleRules
@@ -33,10 +36,42 @@ public class WhatWasOurs : ModuleRules
 		});
 
 		PublicIncludePaths.Add(ModuleDirectory);
+		WriteBuildCommit(Target);
 
 		if (Target.Platform == UnrealTargetPlatform.Mac)
 		{
 			PublicFrameworks.Add("GameController"); // the DualSense Create button (see UI/WWOMenuCursor)
 		}
+	}
+
+	// The git commit this build is made from, into Intermediate/WWOBuildVersion/WWOBuildCommit.h
+	// (WWOVersion.cpp includes it). It is the game's network version: a joiner whose build differs
+	// from the host's is turned away (WWOVersion.h). The file is rewritten only when the commit
+	// changes, so only WWOVersion.cpp recompiles. No git (or not a clone): "unknown".
+	private void WriteBuildCommit(ReadOnlyTargetRules Target)
+	{
+		string ProjectDir = Target.ProjectFile != null ? Target.ProjectFile.Directory.FullName : Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
+		string Commit = "unknown";
+		try
+		{
+			ProcessStartInfo Info = new ProcessStartInfo("git", "rev-parse --short=7 HEAD")
+			{
+				WorkingDirectory = ProjectDir, RedirectStandardOutput = true, RedirectStandardError = true,
+				UseShellExecute = false, CreateNoWindow = true
+			};
+			using (Process Git = Process.Start(Info))
+			{
+				string Output = Git.StandardOutput.ReadToEnd().Trim();
+				Git.WaitForExit(10000);
+				if (Git.ExitCode == 0 && Output.Length > 0) Commit = Output;
+			}
+		}
+		catch (Exception) { }
+		string Dir = Path.Combine(ProjectDir, "Intermediate", "WWOBuildVersion");
+		string File = Path.Combine(Dir, "WWOBuildCommit.h");
+		string Text = "#pragma once\n// Written by WhatWasOurs.Build.cs: the git commit of this build.\n#define WWO_BUILD_COMMIT TEXT(\"" + Commit + "\")\n";
+		Directory.CreateDirectory(Dir);
+		if (!System.IO.File.Exists(File) || System.IO.File.ReadAllText(File) != Text) System.IO.File.WriteAllText(File, Text);
+		PrivateIncludePaths.Add(Dir);
 	}
 }
