@@ -141,6 +141,8 @@ private:
 	// instance, made a new one when a body loaded the model again, and a later collection destroyed an
 	// instance whose uniform buffer cached draw commands still used: the Metal RHI asserted "Resource is
 	// being deleted" in the base pass (found by -WWOAutoTestHover, 2026-11-18).
+	// Since 2026-12-21 every material parameter collection in the build is kept loaded as well, so the
+	// same crash can't come back through a gun, effect or enemy model that uses one.
 	UPROPERTY() TArray<TObjectPtr<UObject>> KeptLoaded;
 	void KeepBodyModelsLoaded();
 

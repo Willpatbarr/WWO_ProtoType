@@ -6,7 +6,7 @@ The phases below are a log, written as each was done; where an older line disagr
 - The host knows every joiner's loadout, mods and perks (`NetLoadout`), and checks their shots, punches, throws and movement against it (HANDOFF.md, "Review fixes", third batch). There is no `MoveClientAuth` any more: lunges and dashes are simulated on the host.
 - Enemy and ally projectiles, health, glow and animation show on every machine (they were host-only at first).
 - `Config/ShippedSettings.json` is tracked in git, not ignored.
-- Never tried: two real machines, and Mac with Windows.
+- Mac with Windows works on a LAN (Will, 2026-12).
 
 Goal: LAN multiplayer. Up to 6 players in wave survival now; PvP (up to 12) later, so everything is
 host-authoritative (listen server) with client prediction, not client trust. Second player plays a
@@ -304,7 +304,7 @@ Agreed with Will: **team deathmatch** (up to 6 v 6), **respawn after a delay** (
 - Phase 1: hand Will the packaged app (it's at /Volumes/UnrealSSD/Builds/WhatWasOurs, signed); fold this file
   into HANDOFF.md.
 - PvP extras worth considering: a kill feed, a scoreboard screen, team spawn sides, team-colored bodies.
-- The Metal renderer crash (`BindUniformBuffer`) still happens now and then on its own (single player too).
+- The Metal renderer crash (`BindUniformBuffer`, "Resource is being deleted") was a material parameter collection unloading and loading again mid-run; fixed by keeping them loaded (`UWWOLoadoutSubsystem::KeepBodyModelsLoaded`, 2026-11-18 and 2026-12-21).
 - Builds are now signed with this Mac's Apple Development identity when there is one (`Tools/package_mac.sh`), so
   macOS keeps the Local Network permission across builds. The first signed build asks once on each Mac
   ("differs from previously opened versions": Open Anyway). Reading a signed sandboxed app's container from

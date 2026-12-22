@@ -7,6 +7,8 @@
 #include "Kismet/GameplayStatics.h"
 #include "Systems/WWOConfig.h"
 #include "Characters/WWOBodyComponent.h"
+#include "AssetRegistry/IAssetRegistry.h"
+#include "Materials/MaterialParameterCollection.h"
 #include "HAL/IConsoleManager.h"
 #include "WWOSwitches.h"
 
@@ -130,7 +132,22 @@ void UWWOLoadoutSubsystem::KeepBodyModelsLoaded()
 		for (const auto& Pair : (*Models)->Values) UWWOBodyComponent::Preload(FName(*Pair.Key), Loaded);
 		for (UObject* O : Loaded) KeptLoaded.AddUnique(O);
 	}
-	UE_LOG(LogWWO, Log, TEXT("Loadout: %d body model assets kept loaded"), KeptLoaded.Num());
+	const int32 BodyAssets = KeptLoaded.Num();
+	// Every material parameter collection in the build, too: a collection that unloads and loads again
+	// mid-run is what crashed (see the header), and guns, effects and enemy models can use one as well
+	// as the body models. They are tiny.
+	int32 Collections = 0;
+	if (IAssetRegistry* Registry = IAssetRegistry::Get())
+	{
+		TArray<FAssetData> Found;
+		Registry->GetAssetsByClass(UMaterialParameterCollection::StaticClass()->GetClassPathName(), Found);
+		for (const FAssetData& A : Found)
+		{
+			if (UObject* O = A.GetAsset()) { KeptLoaded.AddUnique(O); ++Collections; }
+		}
+	}
+	UE_LOG(LogWWO, Log, TEXT("Loadout: %d body model assets and %d material parameter collections kept loaded"),
+		BodyAssets, Collections);
 }
 
 // --- Equipping --------------------------------------------------------------------------
