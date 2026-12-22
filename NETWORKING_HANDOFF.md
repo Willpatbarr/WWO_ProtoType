@@ -7,6 +7,7 @@ The phases below are a log, written as each was done; where an older line disagr
 - Enemy and ally projectiles, health, glow and animation show on every machine (they were host-only at first).
 - `Config/ShippedSettings.json` is tracked in git, not ignored.
 - Mac with Windows works on a LAN (Will, 2026-12).
+- Beyond the LAN (friends over Tailscale): LAN search can't see across it, so the launch screen's Online join has an "Or join by address" box (`UWWONetSubsystem::JoinTyped`, last address kept in `Saved/WWO/LastJoinAddress.txt`), and the host sees what to share, Tailscale address first (`ShareAddresses`: on the host step and the Multiplayer page).
 
 Goal: LAN multiplayer. Up to 6 players in wave survival now; PvP (up to 12) later, so everything is
 host-authoritative (listen server) with client prediction, not client trust. Second player plays a

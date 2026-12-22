@@ -6,7 +6,8 @@
 //   settings (everything there: 68_host_settings) and stays up for a joiner (-WWOTitleHostTime=s).
 // -WWOAutoTestTitleJoin (start it once the first copy is hosting): the title, Online join, the
 //   list with the host's game in it (70_join_list), joins it, opens its settings (only a
-//   player's own: 71_joiner_settings) and quits.
+//   player's own: 71_joiner_settings) and quits. With -WWOTitleJoinAddress=<address> it joins
+//   through the "join by address" box instead (a typo is turned away first: 70_join_address).
 // Logs `AutoTest title: ... ok|FAIL`.
 
 #include "Player/WWOAutoTest.h"
@@ -37,6 +38,9 @@ namespace
 void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 {
 	static const bool bJoiner = WWOSwitches::Has(TEXT("WWOAutoTestTitleJoin"));
+	static FString JoinTyped;
+	static const bool bReadJoinTyped = WWOSwitches::Value(TEXT("WWOTitleJoinAddress="), JoinTyped);
+	(void)bReadJoinTyped;
 	UWWONetSubsystem* Net = UWWONetSubsystem::Get(PC);
 	if (!Net) return;
 	TitleClock += DeltaTime;
@@ -84,8 +88,23 @@ void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 		case 0: if (TitleClock > 8.f) { Check(Launch && Launch->DebugState() == TEXT("title") && PC->IsPaused(), TEXT("opens on the title, paused")); if (Launch) Launch->Play(); Next(); } break;
 		case 1: if (TitleClock > 0.5f && Launch) { Launch->ChooseConnection(UWWOLaunchMenu::ConnJoin); Next(); } break;
 		case 2:
+			// -WWOTitleJoinAddress=<address>: the "join by address" box instead of the list (how a
+			// friend over Tailscale joins). A typo is turned away first, on the same screen.
+			if (!JoinTyped.IsEmpty())
+			{
+				if (TitleClock > 2.f && Launch)
+				{
+					Launch->JoinByAddress(TEXT("not an address!"));
+					Check(Launch->DebugState().StartsWith(TEXT("setup join")) && Net->Status.StartsWith(TEXT("That isn't an address")),
+						FString::Printf(TEXT("a typo in the address box is turned away (status \"%s\")"), *Net->Status));
+					Shot(TEXT("70_join_address"));
+					Launch->JoinByAddress(JoinTyped);
+					Check(Net->GetLastJoinAddress() == JoinTyped, FString::Printf(TEXT("joining %s by address (kept for next time)"), *JoinTyped));
+					Next(5);
+				}
+			}
 			// The list fills from the searches the screen runs itself.
-			if (Net->Games.Num() > 0 && TitleClock > 2.f)
+			else if (Net->Games.Num() > 0 && TitleClock > 2.f)
 			{
 				const FWWOGameInfo& G = Net->Games[0];
 				Check(true, FString::Printf(TEXT("found %d game(s): %s's on %s, %s, %d of %d players"), Net->Games.Num(), *G.Host, *G.MapTitle, G.bPvP ? TEXT("PvP") : TEXT("PvE"), G.Players, G.MaxPlayers));

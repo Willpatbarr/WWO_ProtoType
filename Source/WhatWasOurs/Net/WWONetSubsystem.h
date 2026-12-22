@@ -12,7 +12,7 @@
 // - JoinAddress(Ip): joins a host directly (no search), e.g. "127.0.0.1" for a second copy on this Mac.
 // - Leave(): back to playing alone.
 // Command line (for testing): -WWOHost hosts on start; -WWOJoin finds and joins a LAN game,
-// -WWOJoin=<ip> joins that address.
+// -WWOJoin=<ip> joins that address (the launch screen's "join by address" box does the same).
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
@@ -87,6 +87,13 @@ public:
 	void SetGamerTag(const FString& Typed, bool bSave = true);
 	FString WithName(const FString& Options) const; // Options plus ?Tag=<tag> when there is one (AWWOGameMode::InitNewPlayer reads it)
 	void JoinAddress(const FString& Address);
+	// Join by a typed address: an IP ("100.101.102.103"), a machine name (a Tailscale name works),
+	// either with ":port". LAN search can't see across Tailscale, so remote friends join this way.
+	// False (and Status says why) when it isn't an address. The last one is kept in
+	// Saved/WWO/LastJoinAddress.txt for the launch screen to offer again.
+	bool JoinTyped(const FString& Typed);
+	static bool CleanAddress(const FString& Typed, FString& Out);
+	const FString& GetLastJoinAddress() const { return LastJoinAddress; }
 	void Leave();
 
 	// What it's doing, for the menu ("Searching...", "No LAN games found", "Lost the connection"...).
@@ -94,6 +101,10 @@ public:
 	// The menu's status line: hosting / joined / alone, players in the match, this Mac's address, and Status.
 	FString DescribeStatus(const UObject* WorldContext) const;
 	static FString LocalAddress(); // this Mac's LAN address, for others to join by
+	// What others type to join this machine: its Tailscale address first (100.64.0.0/10), then its
+	// LAN ones, "100.101.102.103 (Tailscale)  ·  192.168.1.20 (LAN)". Hosting on a port other than
+	// the usual 7777 adds ":port" (another copy already had 7777).
+	static FString ShareAddresses(const UObject* WorldContext);
 
 	virtual void Initialize(FSubsystemCollectionBase& Collection) override;
 	virtual void Deinitialize() override;
@@ -107,6 +118,7 @@ private:
 	int32 PendingBots = -1;
 	FString HostOptions() const { return WithName(MatchOptions(true, bPendingPvP, PendingBots)); }
 	FString GamerTag;
+	FString LastJoinAddress;
 	bool bTitleDecided = false; // the first map load's choice has been made
 	bool bShowTitle = false;    // the next map load opens on the launch screen
 	bool bJoinFirst = false;    // FindAndJoin: join the first game the search finds

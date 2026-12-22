@@ -138,6 +138,7 @@ void UWWOLaunchMenu::Open()
 	Map = NAME_None;
 	Game = INDEX_NONE;
 	StartedAt = 0.0;
+	if (const UWWONetSubsystem* Net = UWWONetSubsystem::Get(this)) TypedAddress = Net->GetLastJoinAddress();
 	SetVisibility(ESlateVisibility::Visible);
 	SetWorldHidden(true);
 	Rebuild();
@@ -245,6 +246,39 @@ void UWWOLaunchMenu::OnTagChanged(const FText& Text)
 	if (StatusText) StatusText->SetText(FText::FromString(StatusLine()));
 }
 
+void UWWOLaunchMenu::OnAddressChanged(const FText& Text)
+{
+	TypedAddress = Text.ToString();
+}
+
+void UWWOLaunchMenu::OnAddressCommitted(const FText& Text, ETextCommit::Type How)
+{
+	TypedAddress = Text.ToString();
+	if (How == ETextCommit::OnEnter) JoinByAddress(TypedAddress);
+}
+
+void UWWOLaunchMenu::JoinByAddress(const FString& Typed)
+{
+	UWWONetSubsystem* Net = UWWONetSubsystem::Get(this);
+	if (!Net || !bSetup || Connection != ConnJoin || StartedAt > 0.0) return;
+	TypedAddress = Typed;
+	if (NeedsTag()) // nobody joins without a name for the others to see
+	{
+		if (StatusText) StatusText->SetText(FText::FromString(TEXT("ENTER A GAMER TAG TO JOIN")));
+		if (TagBox) TagBox->SetKeyboardFocus();
+		return;
+	}
+	UE_LOG(LogWWO, Display, TEXT("Launch: joining by address \"%s\""), *Typed);
+	if (!Net->JoinTyped(Typed))
+	{
+		if (StatusText) StatusText->SetText(FText::FromString(StatusLine().ToUpper()));
+		if (AddressBox) AddressBox->SetKeyboardFocus();
+		return;
+	}
+	StartedAt = FPlatformTime::Seconds();
+	Rebuild();
+}
+
 void UWWOLaunchMenu::Start()
 {
 	UWWONetSubsystem* Net = UWWONetSubsystem::Get(this);
@@ -298,12 +332,16 @@ void UWWOLaunchMenu::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		Rebuild();
 	}
 	if (!bSetup || Connection != ConnJoin || !Net || StartedAt > 0.0) return;
-	// The games on the network: search again every few seconds, and redraw when a search starts or ends.
+	// The games on the network: search again every few seconds.
 	if (!Net->bSearching && Now >= NextSearch)
 	{
 		Net->FindGames();
 		NextSearch = Now + SearchEvery;
 	}
+	if (EmptyListText) EmptyListText->SetText(FText::FromString(EmptyListLine()));
+	bSeenSearching = Net->bSearching;
+	// Someone typing an address: a rebuild would take the box (and its caret) away. The list catches up after.
+	if (AddressBox && AddressBox->HasKeyboardFocus()) return;
 	if (Net->GamesSerial != SeenGames && GamesSignature() == ShownGames)
 	{
 		SeenGames = Net->GamesSerial; // the same games as are showing: leave the list alone (no dropped click, no jump to the top)
@@ -323,7 +361,14 @@ void UWWOLaunchMenu::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		if (Game == INDEX_NONE) GameKey.Reset();
 		Rebuild();
 	}
-	else if (Net->bSearching != bSeenSearching && Net->Games.Num() == 0) Rebuild();
+}
+
+FString UWWOLaunchMenu::EmptyListLine() const
+{
+	const UWWONetSubsystem* Net = UWWONetSubsystem::Get(this);
+	if (!Net || Net->Games.Num() > 0) return FString();
+	return Net->bSearching ? TEXT("Searching...")
+		: TEXT("No games found on this network yet; the list refreshes on its own. A friend somewhere else: type their address below.");
 }
 
 // --- Building ----------------------------------------------------------------------------------
@@ -335,6 +380,8 @@ void UWWOLaunchMenu::Rebuild()
 	Root->ClearChildren();
 	Handlers.Reset();
 	StatusText = nullptr;
+	EmptyListText = nullptr;
+	AddressBox = nullptr;
 	if (const UWWONetSubsystem* Net = UWWONetSubsystem::Get(this))
 	{
 		SeenGames = Net->GamesSerial;
@@ -449,9 +496,9 @@ UWidget* UWWOLaunchMenu::BuildSetup()
 	{
 		To->AddChildToVerticalBox(WWOUI::Sized(Tree, Button, 0.f, 74.f))->SetPadding(FMargin(0, 0, 0, 10.f * K));
 	};
-	AddChoice(Left, Choice(TEXT("Online host"), TEXT("Start a game others on your network can join"), Connection == ConnHost,
+	AddChoice(Left, Choice(TEXT("Online host"), TEXT("Start a game others can join, here or by address"), Connection == ConnHost,
 		[WeakThis] { if (WeakThis.IsValid()) WeakThis->ChooseConnection(ConnHost); }));
-	AddChoice(Left, Choice(TEXT("Online join"), TEXT("Find a game on your network"), Connection == ConnJoin,
+	AddChoice(Left, Choice(TEXT("Online join"), TEXT("Find a game on your network, or type an address"), Connection == ConnJoin,
 		[WeakThis] { if (WeakThis.IsValid()) WeakThis->ChooseConnection(ConnJoin); }));
 	AddChoice(Left, Choice(TEXT("Local"), TEXT("Play on this machine only"), Connection == ConnLocal,
 		[WeakThis] { if (WeakThis.IsValid()) WeakThis->ChooseConnection(ConnLocal); }));
@@ -508,8 +555,8 @@ UWidget* UWWOLaunchMenu::BuildSetup()
 		}
 		if (Count == 0)
 		{
-			AddToList(WWOUI::Spaced(WidgetTree, Net && Net->bSearching ? TEXT("Searching...") : TEXT("No games found yet. This list refreshes on its own; a host has to be on the same network."),
-				WWOUI::Type::Body, WWOUI::Dim, 120, true), 0.f);
+			EmptyListText = WWOUI::Spaced(WidgetTree, EmptyListLine(), WWOUI::Type::Body, WWOUI::Dim, 120, true);
+			AddToList(EmptyListText, 0.f);
 		}
 		if (Net && Net->Games.IsValidIndex(Game)) Summary = FString::Printf(TEXT("Join  ·  %s  ·  %s"), Net->Games[Game].bPvP ? TEXT("PvP") : TEXT("PvE"), *Net->Games[Game].MapTitle);
 	}
@@ -532,6 +579,7 @@ UWidget* UWWOLaunchMenu::BuildSetup()
 		{
 			Summary = FString::Printf(TEXT("%s  ·  %s  ·  %s"), Connection == ConnHost ? TEXT("Online host") : TEXT("Local"), Mode == ModePvP ? TEXT("PvP") : TEXT("PvE"),
 				*UWWONetSubsystem::MapTitle(Map));
+
 		}
 	}
 	else
@@ -541,6 +589,35 @@ UWidget* UWWOLaunchMenu::BuildSetup()
 		Right->AddChildToVerticalBox(WWOUI::Spaced(WidgetTree, Hint, WWOUI::Type::Body, WWOUI::Faint, 140))->SetPadding(FMargin(0, 34.f * K, 0, 0));
 	}
 	Right->AddChildToVerticalBox(List)->SetSize(WWOUI::Fill());
+	if (Connection == ConnHost)
+	{
+		// What a friend elsewhere types into their "join by address" box (also on the in-game Multiplayer page).
+		const FString Share = UWWONetSubsystem::ShareAddresses(this);
+		if (!Share.IsEmpty())
+		{
+			Right->AddChildToVerticalBox(WWOUI::Spaced(WidgetTree, TEXT("Friends join at  ") + Share, WWOUI::Type::Body, WWOUI::Accent(this), 140, true))
+				->SetPadding(FMargin(0, 14.f * K, 14.f * K, 0));
+		}
+	}
+	if (Connection == ConnJoin)
+	{
+		// Or straight to an address: a friend somewhere else, over Tailscale (its host screen shows the address).
+		Right->AddChildToVerticalBox(StepLabel(4, TEXT("Or join by address")))->SetPadding(FMargin(0, 18.f * K, 14.f * K, 12.f * K));
+		UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>();
+		AddressBox = Tree->ConstructWidget<UEditableTextBox>();
+		WWOUI::StyleTextBox(AddressBox, WWOUI::Type::Title, FMargin(14.f, 10.f), A);
+		AddressBox->SetHintText(FText::FromString(TEXT("The host's address, like 100.101.102.103")));
+		AddressBox->SetText(FText::FromString(TypedAddress));
+		AddressBox->OnTextChanged.AddDynamic(this, &UWWOLaunchMenu::OnAddressChanged);
+		AddressBox->OnTextCommitted.AddDynamic(this, &UWWOLaunchMenu::OnAddressCommitted);
+		Row->AddChildToHorizontalBox(WWOUI::Sized(Tree, AddressBox, 0.f, 54.f))->SetSize(WWOUI::Fill());
+		UTextBlock* JoinLabel = WWOUI::Spaced(WidgetTree, TEXT("Join"), WWOUI::Type::Body, FLinearColor::White, 220);
+		JoinLabel->SetJustification(ETextJustify::Center);
+		UButton* JoinButton = Boxed(JoinLabel, WWO::Lightened(WWOUI::CardColor, 0.05f), A, WWOUI::BoxEdgeOn, FMargin(0),
+			[WeakThis] { if (WeakThis.IsValid()) WeakThis->JoinByAddress(WeakThis->TypedAddress); });
+		Row->AddChildToHorizontalBox(WWOUI::Sized(Tree, JoinButton, 150.f, 54.f))->SetPadding(FMargin(10.f * K, 0, 0, 0));
+		Right->AddChildToVerticalBox(Row)->SetPadding(FMargin(0, 0, 14.f * K, 0));
+	}
 
 	// The bottom row: the status, what you picked, and the big button once everything is picked.
 	UHorizontalBox* Bottom = Tree->ConstructWidget<UHorizontalBox>();

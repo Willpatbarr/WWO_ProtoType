@@ -4,9 +4,11 @@
 // window in the character and settings menus' style and sits over the start map, paused.
 // - Title: the game's name and one big PLAY button (plus Loadout, Settings and Quit).
 // - Setup, after PLAY, one choice at a time:
-//   1. Connection: Online host (others on your network can join), Online join, or Local.
+//   1. Connection: Online host (others join from the network list or by address), Online join, or Local.
 //   2. Host and Local: the mode, PvP (team deathmatch; alone it's against bots) or PvE (waves).
-//      Join: the open games on the network, refreshed every few seconds; pick one.
+//      Join: the open games on the network, refreshed every few seconds; pick one. Or type the
+//      host's address (its Tailscale address for a friend elsewhere: LAN search can't see that far)
+//      and press Join beside it, or Enter.
 //   3. Host and Local: the map, from the ones that suit the mode (UWWONetSubsystem::Maps).
 //   Then START GAME (JOIN GAME) appears and starts it (UWWONetSubsystem: Host / PlayLocal / JoinGame).
 // Circle / Esc steps back one choice, then to the title. The menu cursor drives it (FWWOMenuCursor).
@@ -46,6 +48,7 @@ public:
 	void ChooseMode(int32 Choice);
 	void ChooseMap(FName Level);
 	void ChooseGame(int32 Index);
+	void JoinByAddress(const FString& Typed); // the address box's Join (the autotest calls it too)
 	bool CanStart() const;
 	void Start();
 	FString DebugState() const; // "setup host pvp L_Arboretum ready"
@@ -65,6 +68,12 @@ private:
 	double StartedAt = 0.0;  // real time START was pressed (0: not starting)
 	UPROPERTY() TArray<TObjectPtr<UObject>> Handlers;
 	UPROPERTY() TObjectPtr<UTextBlock> StatusText;
+	UPROPERTY() TObjectPtr<UTextBlock> EmptyListText; // "Searching..." / "No games found", updated in place
+	UPROPERTY() TObjectPtr<class UEditableTextBox> AddressBox; // Join: the host's address
+	FString TypedAddress; // what's in AddressBox, kept across rebuilds
+	UFUNCTION() void OnAddressChanged(const FText& Text);
+	UFUNCTION() void OnAddressCommitted(const FText& Text, ETextCommit::Type How);
+	FString EmptyListLine() const;
 
 	void Rebuild();
 	UPROPERTY() TObjectPtr<class UEditableTextBox> TagBox; // the gamer tag (Host and Join)

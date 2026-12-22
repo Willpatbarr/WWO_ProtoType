@@ -18,6 +18,7 @@
 #include "GameFramework/PlayerState.h"
 #include "SocketSubsystem.h"
 #include "IPAddress.h"
+#include "Engine/NetDriver.h"
 
 namespace
 {
@@ -27,6 +28,8 @@ namespace
 	const FName PlayersKey("WWOPLAYERS");
 	const FName StartMap("L_Arena"); // the launch screen sits over it (GameDefaultMap)
 	FString TagPath() { return WWOConfig::SavedPath(TEXT("GamerTag.txt")); } // Saved/WWO/GamerTag.txt
+	FString LastAddressPath() { return WWOConfig::SavedPath(TEXT("LastJoinAddress.txt")); }
+	constexpr int32 UsualPort = 7777; // the engine's default; a second copy on one machine gets the next free one
 }
 
 const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
@@ -166,6 +169,8 @@ void UWWONetSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	Super::Initialize(Collection);
 	FString Saved;
 	if (FFileHelper::LoadFileToString(Saved, *TagPath())) GamerTag = CleanTag(Saved);
+	FString Last;
+	if (FFileHelper::LoadFileToString(Last, *LastAddressPath()) && !CleanAddress(Last, LastJoinAddress)) LastJoinAddress.Reset();
 	// A test run that drives the launch screen has nobody to type one.
 	// -WWOGamerTag=<name>: this run's tag (not saved), for tests with more than one copy of the game.
 	FString Given;
@@ -246,6 +251,73 @@ FString UWWONetSubsystem::LocalAddress()
 	return Addr->IsValid() ? Addr->ToString(false) : FString();
 }
 
+FString UWWONetSubsystem::ShareAddresses(const UObject* WorldContext)
+{
+	ISocketSubsystem* Sockets = ISocketSubsystem::Get(PLATFORM_SOCKETSUBSYSTEM);
+	if (!Sockets) return LocalAddress();
+	// The port this game listens on, when it is hosting and it isn't the usual one.
+	FString Port;
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (const UNetDriver* Driver = World ? World->GetNetDriver() : nullptr)
+	{
+		if (Driver->LocalAddr.IsValid() && Driver->LocalAddr->GetPort() > 0 && Driver->LocalAddr->GetPort() != UsualPort)
+		{
+			Port = FString::Printf(TEXT(":%d"), Driver->LocalAddr->GetPort());
+		}
+	}
+	TArray<TSharedPtr<FInternetAddr>> Found;
+	Sockets->GetLocalAdapterAddresses(Found);
+	TArray<FString> Tailnet, Lan;
+	for (const TSharedPtr<FInternetAddr>& A : Found)
+	{
+		if (!A.IsValid() || !A->IsValid()) continue;
+		const TArray<uint8> Raw = A->GetRawIp();
+		if (Raw.Num() != 4 || Raw[0] == 127 || (Raw[0] == 169 && Raw[1] == 254)) continue; // IPv4 only; no loopback or link-local
+		const FString Text = A->ToString(false) + Port;
+		if (Raw[0] == 100 && (Raw[1] & 0xC0) == 64) Tailnet.AddUnique(Text + TEXT(" (Tailscale)")); // 100.64.0.0/10
+		else Lan.AddUnique(Text + TEXT(" (LAN)"));
+	}
+	Tailnet.Append(Lan);
+	if (Tailnet.Num() == 0) { const FString One = LocalAddress(); return One.IsEmpty() ? FString() : One + Port; }
+	return FString::Join(Tailnet, TEXT("  ·  "));
+}
+
+bool UWWONetSubsystem::CleanAddress(const FString& Typed, FString& Out)
+{
+	Out = Typed.TrimStartAndEnd();
+	if (Out.IsEmpty() || Out.Len() > 253) return false;
+	FString HostPart = Out, PortPart;
+	if (Out.Split(TEXT(":"), &HostPart, &PortPart, ESearchCase::IgnoreCase, ESearchDir::FromEnd))
+	{
+		if (PortPart.IsEmpty() || !PortPart.IsNumeric()) return false;
+		const int32 PortNumber = FCString::Atoi(*PortPart);
+		if (PortNumber < 1 || PortNumber > 65535 || HostPart.Contains(TEXT(":"))) return false; // (no IPv6)
+	}
+	if (HostPart.IsEmpty() || HostPart.StartsWith(TEXT(".")) || HostPart.StartsWith(TEXT("-"))) return false;
+	// An IP, or a machine name: letters, digits, dots and dashes only (nothing that could reach the travel URL's options).
+	for (const TCHAR C : HostPart)
+	{
+		if (!(FChar::IsAlnum(C) || C == '.' || C == '-')) return false;
+	}
+	return true;
+}
+
+bool UWWONetSubsystem::JoinTyped(const FString& Typed)
+{
+	FString Address;
+	if (!CleanAddress(Typed, Address))
+	{
+		Status = TEXT("That isn't an address: type one like 100.101.102.103");
+		return false;
+	}
+	LastJoinAddress = Address;
+	FFileHelper::SaveStringToFile(LastJoinAddress, *LastAddressPath());
+	CancelSearch();
+	EndSession(); // a session from an earlier game this run
+	JoinAddress(Address);
+	return true;
+}
+
 FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
@@ -259,11 +331,11 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 	switch (World->GetNetMode())
 	{
 	case NM_ListenServer:
-		Line = FString::Printf(TEXT("Hosting a LAN %s: %d of %d players. Others join at %s"), bPvP ? TEXT("PvP game") : TEXT("game"), Players,
-			bPvP ? MaxPvPPlayers : MaxPlayers, *LocalAddress());
+		Line = FString::Printf(TEXT("Hosting a %s: %d of %d players. Others join at %s"), bPvP ? TEXT("PvP game") : TEXT("game"), Players,
+			bPvP ? MaxPvPPlayers : MaxPlayers, *ShareAddresses(World));
 		break;
 	case NM_Client:
-		Line = FString::Printf(TEXT("In a LAN %s: %d players"), bPvP ? TEXT("PvP game") : TEXT("game"), Players);
+		Line = FString::Printf(TEXT("In a %s: %d players"), bPvP ? TEXT("PvP game") : TEXT("game"), Players);
 		if (Status.StartsWith(TEXT("Only the host"))) Line += TEXT(". ") + Status;
 		break;
 	default:
