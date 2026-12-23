@@ -27,6 +27,6 @@ namespace WWOVersion
 			return HashCombine(FNetworkVersion::GetLocalNetworkVersion(false), GetTypeHash(Build()));
 		});
 		FNetworkVersion::InvalidateNetworkChecksum();
-		UE_LOG(LogWWO, Display, TEXT("Build %s (network version %u)"), *Build(), FNetworkVersion::GetLocalNetworkVersion());
+		UE_LOG(LogWWO, Display, TEXT("Build %s (network version %u, git commit %s)"), *Build(), FNetworkVersion::GetLocalNetworkVersion(), WWO_BUILD_GIT_COMMIT);
 	}
 }
