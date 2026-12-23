@@ -191,6 +191,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			else if (Id == "static_charge")
 			{
 				AutoAbilityTarget = NearestEnemy(false);
+				if (!AutoAbilityTarget.IsValid()) AutoAbilityTarget = TrainingTarget(); // none on the ground (between waves): a dummy
 				if (AutoAbilityTarget.IsValid()) PlaceForAutoTest(P, AutoAbilityTarget.Get(), 2.5f, 0.f);
 			}
 			else if (Id == "seedburst" || Id == "spore_patches" || Id == "spore_dash")
@@ -206,6 +207,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			else if (Id == "spore_fog_damage")
 			{
 				AutoAbilityTarget = NearestEnemy(true);
+				if (!AutoAbilityTarget.IsValid()) AutoAbilityTarget = TrainingTarget(); // none on the ground (between waves): a dummy
 				if (AutoAbilityTarget.IsValid()) PlaceForAutoTest(P, AutoAbilityTarget.Get(), 7.f, 0.f);
 			}
 		}
@@ -334,13 +336,13 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			}
 			if (Id == "spore_fog_damage")
 			{
-				if (AWWOEnemy* E = Cast<AWWOEnemy>(Target))
+				if (const IWWOTargetable* E = Cast<IWWOTargetable>(Target))
 				{
 					Snapshot();
 					AWWOSporeFog::SpawnFog(PC->GetWorld(), E->FeetLocation() + FVector(0, 0, 80.f), 4.f, 6.f);
-					UE_LOG(LogWWO, Display, TEXT("AutoTest ability: spore fog (4 m, 6 s) on %s; fog dps %.0f"), *E->GetName(), A->FogDps);
+					UE_LOG(LogWWO, Display, TEXT("AutoTest ability: spore fog (4 m, 6 s) on %s; fog dps %.0f"), *Target->GetName(), A->FogDps);
 				}
-				else WWOTest::Check(TEXT("ability"), false, TEXT("spore fog damage has an enemy to fog"));
+				else WWOTest::Check(TEXT("ability"), false, TEXT("spore fog damage has a target to fog"));
 			}
 			if (Id == "shield_share")
 			{
@@ -434,7 +436,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 	{
 		if (!Target)
 		{
-			WWOTest::Check(TEXT("ability"), false, TEXT("static charge has an enemy"));
+			WWOTest::Check(TEXT("ability"), false, TEXT("static charge has a target"));
 			Finish();
 			return false;
 		}
