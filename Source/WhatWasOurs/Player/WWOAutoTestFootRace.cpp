@@ -755,6 +755,17 @@ void FWWOAutoTest::UpdateAutoFootRaceTest(float DeltaTime)
 		Check(F->CoreOf(Team) == nullptr, TEXT("the cores go with the match"));
 		Shot(TEXT("88_footrace_win"));
 	}
+	// After the win a death counts for nothing (no death on the scoreboard, no energy, no kill).
+	static int32 DeathsAtWin = -1;
+	if (Crossed(K + 5.05f))
+	{
+		DeathsAtWin = PS ? PS->Deaths : -1;
+		P->Health->Kill();
+	}
+	if (Crossed(K + 5.35f))
+	{
+		Check(PS && PS->Deaths == DeathsAtWin, FString::Printf(TEXT("no deaths counted after the win (%d, was %d)"), PS ? PS->Deaths : -1, DeathsAtWin));
+	}
 	if (Crossed(K + 5.4f)) WWOTest::Exit();
 }
 
