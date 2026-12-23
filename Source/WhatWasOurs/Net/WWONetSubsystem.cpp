@@ -3,6 +3,7 @@
 #include "WWOVersion.h"
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
+#include "Game/WWOGameMode.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Systems/WWOWorldSubsystem.h"
@@ -31,6 +32,13 @@ namespace
 	FString TagPath() { return WWOConfig::SavedPath(TEXT("GamerTag.txt")); } // Saved/WWO/GamerTag.txt
 	FString LastAddressPath() { return WWOConfig::SavedPath(TEXT("LastJoinAddress.txt")); }
 	constexpr int32 UsualPort = 7777; // the engine's default; a second copy on one machine gets the next free one
+
+	// The cap of the game this host is running: its game mode's (AWWOGameMode::PlayerCap).
+	int32 HostedCap(const UWorld* World)
+	{
+		const AWWOGameMode* GM = World ? World->GetAuthGameMode<AWWOGameMode>() : nullptr;
+		return GM ? GM->PlayerCap() : (UWWOWorldSubsystem::IsPvP(World) ? UWWONetSubsystem::MaxPvPPlayers : UWWONetSubsystem::MaxPlayers);
+	}
 }
 
 const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
@@ -52,6 +60,21 @@ const FWWOMapInfo* UWWONetSubsystem::FindMap(FName Level)
 	return Maps().FindByPredicate([Level](const FWWOMapInfo& M) { return M.Level == Level; });
 }
 
+int32 UWWONetSubsystem::PlayerCap(FName Level, bool bPvP, bool bFootRace)
+{
+	if (bFootRace)
+	{
+		const FWWOMapInfo* Info = FindMap(Level);
+		return 2 * (Info ? FMath::Max(Info->TeamSize, 1) : 4);
+	}
+	return bPvP ? MaxPvPPlayers : MaxPlayers;
+}
+
+bool UWWONetSubsystem::IsFootRaceMap(FName Level)
+{
+	return Level.ToString().Contains(TEXT("FootRace"));
+}
+
 FString UWWONetSubsystem::MapTitle(FName Level)
 {
 	const FWWOMapInfo* Info = FindMap(Level);
@@ -69,7 +92,7 @@ FString UWWONetSubsystem::MatchOptions(bool bListen, bool bPvP, int32 Bots)
 
 bool UWWONetSubsystem::TravelAsPvP(FName Level, bool bWasPvP, bool bWasFootRace)
 {
-	if (Level.ToString().Contains(TEXT("FootRace"))) return false; // FootRace is chosen by the map (AWWOGameMode::InitGame); "pvp" would override it
+	if (IsFootRaceMap(Level)) return false; // FootRace is chosen by the map (AWWOGameMode::InitGame); "pvp" would override it
 	const FWWOMapInfo* Info = FindMap(Level);
 	if (!Info) return bWasPvP;
 	if (Info->bPvP && !Info->bPvE) return true;      // a PvP-only map is never waves
@@ -162,6 +185,7 @@ void UWWONetSubsystem::PublishMatch(const UObject* WorldContext)
 	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	FOnlineSessionSettings Next = *Settings;
+	Next.NumPublicConnections = HostedCap(World); // the mode this map actually opened in (a map change can change it)
 	Next.Set(MapKey, UGameplayStatics::GetCurrentLevelName(World), EOnlineDataAdvertisementType::ViaOnlineService);
 	Next.Set(PvPKey, bPvP ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineService);
 	Next.Set(PlayersKey, FMath::Max(Players, 1), EOnlineDataAdvertisementType::ViaOnlineService);
@@ -365,7 +389,7 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 	{
 	case NM_ListenServer:
 		Line = FString::Printf(TEXT("Hosting a %s: %d of %d players. Others join at %s"), bPvP ? TEXT("PvP game") : TEXT("game"), Players,
-			bPvP ? MaxPvPPlayers : MaxPlayers, *ShareAddresses(World));
+			HostedCap(World), *ShareAddresses(World));
 		break;
 	case NM_Client:
 		Line = FString::Printf(TEXT("In a %s: %d players"), bPvP ? TEXT("PvP game") : TEXT("game"), Players);
@@ -433,7 +457,7 @@ void UWWONetSubsystem::CreateSession()
 	const IOnlineSessionPtr S = Sessions();
 	FOnlineSessionSettings Settings;
 	Settings.bIsLANMatch = true;
-	Settings.NumPublicConnections = bPendingPvP ? MaxPvPPlayers : MaxPlayers;
+	Settings.NumPublicConnections = PlayerCap(PendingMap, bPendingPvP, !bPendingPvP && IsFootRaceMap(PendingMap)); // as AWWOGameMode::InitGame will choose
 	Settings.bShouldAdvertise = true;
 	Settings.bAllowJoinInProgress = true;
 	Settings.bUsesPresence = false;

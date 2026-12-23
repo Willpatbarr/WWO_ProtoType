@@ -1132,4 +1132,27 @@ void FWWORegress::AddMatchScenarios(TArray<FWWORegressScenario>& Out, const UWWO
 		};
 		Out.Add(S);
 	}
+
+	// --- The people a hosted game takes (UWWONetSubsystem::PlayerCap): (level, team deathmatch, FootRace) ---
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("net.player_cap");
+		S.Step = [](FWWORegress& R, int32 Tick)
+		{
+			struct FCase { const TCHAR* Key; FName Level; bool bPvP, bFootRace; };
+			const FCase Cases[] = {
+				{ TEXT("waves_arena"), "L_Arena", false, false },
+				{ TEXT("tdm_arboretum"), "L_Arboretum", true, false },
+				{ TEXT("tdm_cascade"), "L_Cascade", true, false },
+				{ TEXT("footrace_test"), "L_FootRaceTest", false, true },
+				{ TEXT("footrace_unlisted"), "L_NoSuchFootRace", false, true },
+			};
+			for (const FCase& C : Cases) R.Record(C.Key, UWWONetSubsystem::PlayerCap(C.Level, C.bPvP, C.bFootRace));
+			// What a host advertises before the map opens: FootRace from the map name, as InitGame decides.
+			R.RecordBool(TEXT("footrace_test_is_footrace"), UWWONetSubsystem::IsFootRaceMap("L_FootRaceTest"));
+			R.RecordBool(TEXT("arena_is_footrace"), UWWONetSubsystem::IsFootRaceMap("L_Arena"));
+			return true;
+		};
+		Out.Add(S);
+	}
 }

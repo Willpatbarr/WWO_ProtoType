@@ -52,6 +52,11 @@ public:
 	// Wave survival: up to 6 players (PvP will allow 12).
 	static constexpr int32 MaxPlayers = 6;     // co-op waves
 	static constexpr int32 MaxPvPPlayers = 12; // team deathmatch
+	// The people a game takes (bots aside): co-op MaxPlayers, team deathmatch MaxPvPPlayers, FootRace both
+	// teams at the map's TeamSize. The one answer for the host's refusal (AWWOGameMode::PreLogin), the
+	// advertised places and the status line.
+	static int32 PlayerCap(FName Level, bool bPvP, bool bFootRace);
+	static bool IsFootRaceMap(FName Level); // FootRace is chosen by the map (AWWOGameMode::InitGame)
 
 	// bPvP: team deathmatch instead of waves. Bots: bot players in a PvP match (-1 = the host's Bots setting).
 	void Host(FName Map, bool bPvP = false, int32 Bots = -1);

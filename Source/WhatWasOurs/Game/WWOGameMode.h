@@ -102,6 +102,7 @@ public:
 	// FootRace (?footrace, or any map whose name has FootRace in it: Game/WWOFootRaceRules.h).
 	bool bFootRace = false;
 	static int32 FootRaceTeamSize(const FString& MapName); // players per team (the map table's; 4 by default)
+	int32 PlayerCap() const; // the people this match takes (UWWONetSubsystem::PlayerCap for this map and mode)
 	// The rules of this match (Game/WWOMatchRules.h), chosen in InitGame, and typed views of them.
 	TUniquePtr<FWWOMatchRules> Rules;
 	FWWOTesterRules* Tester() const { return Rules ? Rules->AsTester() : nullptr; }
