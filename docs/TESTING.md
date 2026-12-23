@@ -56,6 +56,9 @@ Tools/regress.sh render             # the small window, every scenario
   `FAIL (n)`; exit code 1 on failure. With both modes the script also fails if the two modes disagree on a
   scenario that should give the same numbers in both (`Regress MODES DIFF ...`). Results:
   `Saved/Regress/results.json` (and `results-<mode>.json`), sorted, one value per line.
+- The script never builds, and refuses (exit 2, "build first") when any `.cpp`, `.h` or `.cs` under
+  `Source/` is newer than the game module, so a forgotten build can't pass on old code. A git checkout
+  touches files too: build after one. `REGRESS_STALE_OK=1` runs anyway.
 - A golden file that is not valid JSON is a FAIL (`Regress DIFF golden: ... is not valid JSON`) and is never
   rewritten, not even by an update. Every run first checks that the results text reads back exactly
   (values may hold quotes, apostrophes, backslashes, newlines: `Regress: results text round-trip ok`).

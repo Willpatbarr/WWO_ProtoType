@@ -23,6 +23,18 @@ case "$1" in both|norender|render|drawn-only) MODE="$1"; shift;; update-new) MOD
 if [ "$MODE" = "update-new" ] && [ -z "$NEW" ]; then echo "update-new needs the new scenarios' names or prefixes (comma-separated)"; exit 2; fi
 OUT="$PROJ_DIR/Saved/Regress"
 mkdir -p "$OUT"
+
+# The script never builds: refuse to test a game module older than the source (it would pass on old code).
+# REGRESS_STALE_OK=1 runs anyway.
+MODULE="$PROJ_DIR/Binaries/Mac/libUnrealEditor-WhatWasOurs.dylib"
+if [ "${REGRESS_STALE_OK:-0}" != "1" ]; then
+	if [ ! -f "$MODULE" ]; then echo "No game module at $MODULE: build first (REGRESS_STALE_OK=1 to run anyway)"; exit 2; fi
+	newer=$(find "$PROJ_DIR/Source" \( -name '*.cpp' -o -name '*.h' -o -name '*.cs' \) -newer "$MODULE" -print 2> /dev/null | head -3)
+	if [ -n "$newer" ]; then
+		echo "The game module is older than Source (e.g. ${newer//$'\n'/, }): build first (REGRESS_STALE_OK=1 to run anyway)"
+		exit 2
+	fi
+fi
 LIMIT="${REGRESS_TIMEOUT:-2400}" # seconds before a stuck run is killed (the window mode runs at the display's 60 Hz: about real time)
 
 # game_pids and close_game: only the game's UnrealEditor processes, never a shell (Tools/close_game.sh).
