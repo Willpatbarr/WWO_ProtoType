@@ -202,6 +202,7 @@ void AWWOCharacter::CaptureMoveInput()
 	Bit(EWWOAction::Crouch, MoveCrouch);
 	Bit(EWWOAction::Fire, MoveFire);
 	if (Weapon->IsAiming()) In.Held |= MoveAim;
+	if (Weapon->bReloading || Weapon->bMeleeing) In.Held |= MoveBusy; // the host can't see your gun: this is how its copy stops your sprint too
 	if (bUlting || EntrenchLeft > 0.f) In.Held |= MoveFrozen;
 	if (bLunging)
 	{
@@ -231,6 +232,11 @@ void AWWOCharacter::SimulateMove(float DeltaSeconds)
 		return;
 	}
 	if (MoveIn.Pressed & MoveLaunch) ApplyLaunch(MoveIn.Push);
+	// A reload or a punch starting stops a sprint (a Sprint press in the same move starts it again in
+	// UpdateSprint, and that sprint cancels the reload: UWWOWeaponComponent::UpdateReload).
+	const bool bGunBusy = MoveIn.Held & MoveBusy;
+	if (bGunBusy && !MoveState.bGunWasBusy) MoveState.bSprinting = false;
+	MoveState.bGunWasBusy = bGunBusy;
 	if (MoveIn.Held & MoveFrozen)
 	{
 		if (MoveState.bLungeFlight) EndLungeFlight();
@@ -280,9 +286,9 @@ void FWWOMoveState::Serialize(FArchive& Ar)
 	Ar << Bits;
 	bSprinting = Bits & 1; bCrouching = Bits & 2; bSliding = Bits & 4; bCrouchToggled = Bits & 8;
 	bSlideQueued = Bits & 16; bCrouchWasHeld = Bits & 32; bLandedSprinting = Bits & 64; bMantling = Bits & 128;
-	uint8 More = bLungeFlight ? 1 : 0;
+	uint8 More = (bLungeFlight ? 1 : 0) | (bGunWasBusy ? 2 : 0);
 	Ar << More;
-	bLungeFlight = More & 1;
+	bLungeFlight = More & 1; bGunWasBusy = More & 2;
 	uint8 Jumps = (uint8)FMath::Clamp(JumpsUsed, 0, 255); // one byte on the wire
 	Ar << Jumps << TakeoffSpeed << SlideSpeedNow << LaunchTime << AirTime << SinceLanded << MantleT << SlideLockout;
 	JumpsUsed = Jumps;
@@ -321,8 +327,8 @@ void FWWOMoveInput::Quantize()
 FString FWWOMoveState::ToString() const
 {
 	// Every field, in Serialize's order after the flags.
-	return FString::Printf(TEXT("sprint %d crouch %d slide %d toggled %d queued %d held %d landsprint %d mantle %d lunge %d jumps %d takeoff %.2f slidespeed %.2f launch %.2f air %.2f landed %.2f mantlet %.2f lockout %.2f slidedir %s mantle from %s to %s groundvel %s"),
-		bSprinting, bCrouching, bSliding, bCrouchToggled, bSlideQueued, bCrouchWasHeld, bLandedSprinting, bMantling, bLungeFlight, JumpsUsed,
+	return FString::Printf(TEXT("sprint %d crouch %d slide %d toggled %d queued %d held %d landsprint %d mantle %d lunge %d gunbusy %d jumps %d takeoff %.2f slidespeed %.2f launch %.2f air %.2f landed %.2f mantlet %.2f lockout %.2f slidedir %s mantle from %s to %s groundvel %s"),
+		bSprinting, bCrouching, bSliding, bCrouchToggled, bSlideQueued, bCrouchWasHeld, bLandedSprinting, bMantling, bLungeFlight, bGunWasBusy, JumpsUsed,
 		TakeoffSpeed, SlideSpeedNow, LaunchTime, AirTime, SinceLanded, MantleT, SlideLockout, *SlideDir.ToCompactString(), *MantleFrom.ToCompactString(), *MantleTo.ToCompactString(), *GroundVel.ToString());
 }
 
@@ -372,7 +378,7 @@ void AWWOCharacter::ServerSetMoveStats_Implementation(const TArray<float>& V)
 void AWWOCharacter::UpdateSprint(const FVector2D& Input)
 {
 	// Press once to sprint; it stays on until you stop moving or crouch. Aiming and firing
-	// stop a sprint and block starting one. Sprinting from a crouch stands you up, and sprinting
+	// stop a sprint and block starting one (a reload or punch starting stops one: SimulateMove). Sprinting from a crouch stands you up, and sprinting
 	// in a slide breaks out of it (while the stick is pushed: there is nowhere to sprint otherwise).
 	const bool bAiming = MoveIn.Held & MoveAim, bFiring = MoveIn.Held & MoveFire;
 	if ((MoveIn.Pressed & MoveSprint) && !bAiming && !bFiring && (!MoveState.bSliding || Input.Size() >= 0.1f))

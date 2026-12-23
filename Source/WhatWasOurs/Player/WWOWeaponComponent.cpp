@@ -228,8 +228,7 @@ void UWWOWeaponComponent::StartReload()
 {
 	if (bReloading || Ammo >= MagazineSize()) return;
 	bReloading = true;
-	ReloadProgress = 0.f;
-	GetPlayer()->MoveState.bSprinting = false; // reloading stops a sprint
+	ReloadProgress = 0.f; // (it stops a sprint through the move input, MoveBusy, so the host's copy stops too)
 	UWWOSound::PlayFor(GetOwner(), "reload_start");
 }
 
@@ -276,7 +275,10 @@ void UWWOWeaponComponent::UpdateReload(float DeltaSeconds)
 	Ammo = FMath::Min(Ammo, MagazineSize()); // in case the slider shrank the magazine
 	// Square is Revive too: next to a downed teammate it revives instead.
 	if (JustPressed((int32)EWWOAction::Reload) && !GetPlayer()->Health->FindReviveTarget()) StartReload();
-	if (bReloading && GetPlayer()->MoveState.bSprinting) CancelReload(); // sprinting cancels a reload, like Destiny
+	// A sprint started during the reload cancels it, like Destiny. Until the movement has seen the reload
+	// (bGunWasBusy) the sprint on is the one the reload is about to stop, not a new one.
+	const FWWOMoveState& Moving = GetPlayer()->MoveState;
+	if (bReloading && Moving.bSprinting && Moving.bGunWasBusy) CancelReload();
 	if (!bReloading) return;
 	const float Adrenal = PerkState.AdrenalLeft > 0.f ? WWOPerk::AdrenalReload : 1.f; // Adrenal: faster reloads after a kill
 	ReloadProgress += DeltaSeconds * Adrenal / FMath::Max(M("reload_time", Weapon->ReloadTime), 0.05f);
