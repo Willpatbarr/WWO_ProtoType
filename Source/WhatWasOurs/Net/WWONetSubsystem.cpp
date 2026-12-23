@@ -5,6 +5,7 @@
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
 #include "Game/WWOGameMode.h"
+#include "Game/WWOGameState.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Systems/WWOWorldSubsystem.h"
@@ -183,8 +184,7 @@ void UWWONetSubsystem::PublishMatch(const UObject* WorldContext)
 	if (!Settings) return;
 	const AGameStateBase* GS = World->GetGameState();
 	// People only: a bot has a player state too, but doesn't take a place a joiner could have.
-	int32 Players = 0;
-	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
+	const int32 Players = AWWOGameState::PeopleIn(GS);
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	FOnlineSessionSettings Next = *Settings;
 	Next.NumPublicConnections = HostedCap(World); // the mode this map actually opened in (a map change can change it)
@@ -381,9 +381,7 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	if (!World) return Status;
 	const AGameStateBase* GS = World->GetGameState();
-	int32 Players = 0; // people: a bot has a player state too
-	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
-	Players = FMath::Max(Players, 1);
+	const int32 Players = FMath::Max(AWWOGameState::PeopleIn(GS), 1); // people: a bot has a player state too
 	FString Line;
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	switch (World->GetNetMode())

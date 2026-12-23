@@ -134,9 +134,7 @@ void AWWOGameMode::Logout(AController* Exiting)
 
 int32 AWWOGameMode::People() const
 {
-	int32 Count = 0;
-	if (GameState) for (const APlayerState* PS : GameState->PlayerArray) if (PS && !PS->IsABot()) ++Count;
-	return Count;
+	return AWWOGameState::PeopleIn(GameState);
 }
 
 void AWWOGameMode::PreLogin(const FString& Options, const FString& Address, const FUniqueNetIdRepl& UniqueId, FString& ErrorMessage)

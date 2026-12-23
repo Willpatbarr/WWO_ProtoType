@@ -34,6 +34,13 @@ void AWWOGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AWWOGameState, CoreState);
 }
 
+int32 AWWOGameState::PeopleIn(const AGameStateBase* GS)
+{
+	int32 Count = 0;
+	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Count;
+	return Count;
+}
+
 AWWOGameState* AWWOGameState::HostRelay(UWorld* World)
 {
 	// Only a listen-server host relays: a joiner's own effects stay on its screen, a single player has no one to tell.

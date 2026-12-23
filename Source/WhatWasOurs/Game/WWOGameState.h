@@ -16,6 +16,8 @@ class WHATWASOURS_API AWWOGameState : public AGameStateBase
 	GENERATED_BODY()
 
 public:
+	// Players in GS who aren't bots (a bot has a player state too). 0 for null. Every machine can ask.
+	static int32 PeopleIn(const AGameStateBase* GS);
 	UPROPERTY(Replicated) FString StatusLine;
 	UPROPERTY(Replicated) FLinearColor StatusColor = FLinearColor::White;
 	// PvP (team deathmatch): set by the host when the match is PvP; both teams' kills.
