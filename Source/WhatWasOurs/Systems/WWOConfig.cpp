@@ -4,6 +4,8 @@
 #include "Serialization/JsonSerializer.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "HAL/FileManager.h"
+#include "WhatWasOurs.h"
 
 FString WWOConfig::Path(const TCHAR* Name)
 {
@@ -35,8 +37,10 @@ TSharedPtr<FJsonObject> WWOConfig::LoadCached(const TCHAR* Name)
 
 TSharedPtr<FJsonObject> WWOConfig::LoadSavedElseShipped(const FString& SavedFilePath, const TCHAR* ShippedName, bool* bOutMine)
 {
-	bool bMine = false;
-	TSharedPtr<FJsonObject> Json = Load(SavedFilePath, &bMine);
+	bool bRead = false;
+	TSharedPtr<FJsonObject> Json = Load(SavedFilePath, &bRead);
+	const bool bMine = bRead && Json.IsValid();
+	if (bRead && !Json.IsValid()) UE_LOG(LogWWO, Warning, TEXT("Config: %s isn't valid JSON; using %s instead"), *SavedFilePath, ShippedName);
 	if (bOutMine) *bOutMine = bMine;
 	return bMine ? Json : Load(Path(ShippedName));
 }
@@ -45,7 +49,10 @@ bool WWOConfig::Save(const FString& FilePath, const TSharedRef<FJsonObject>& Jso
 {
 	FString Text;
 	FJsonSerializer::Serialize(Json, TJsonWriterFactory<>::Create(&Text));
-	return FFileHelper::SaveStringToFile(Text, *FilePath);
+	// Written beside it first, then moved over it: a crash or a full disk mid-write leaves the old file whole.
+	const FString Tmp = FilePath + TEXT(".tmp");
+	if (!FFileHelper::SaveStringToFile(Text, *Tmp)) return false;
+	return IFileManager::Get().Move(*FilePath, *Tmp, /*bReplace*/ true);
 }
 
 FVector WWOConfig::Vec(const TSharedPtr<FJsonObject>& O, const TCHAR* Field, const FVector& Default)
