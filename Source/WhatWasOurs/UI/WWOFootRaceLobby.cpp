@@ -43,7 +43,7 @@ int32 UWWOFootRaceLobby::NativePaint(const FPaintArgs& Args, const FGeometry& Al
 
 bool UWWOFootRaceLobby::IsHost() const
 {
-	return GetWorld() && GetWorld()->GetNetMode() != NM_Client;
+	return GetWorld() && !WWO::IsJoiner(GetWorld());
 }
 
 void UWWOFootRaceLobby::Open()

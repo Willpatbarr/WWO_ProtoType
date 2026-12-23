@@ -1,4 +1,5 @@
 #include "Game/WWOGameState.h"
+#include "WWOTypes.h"
 #include "WhatWasOurs.h"
 #include "Systems/WWOSound.h"
 #include "GameFramework/PlayerController.h"
@@ -36,7 +37,7 @@ void AWWOGameState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 AWWOGameState* AWWOGameState::HostRelay(UWorld* World)
 {
 	// Only a listen-server host relays: a joiner's own effects stay on its screen, a single player has no one to tell.
-	return World && World->GetNetMode() == NM_ListenServer ? World->GetGameState<AWWOGameState>() : nullptr;
+	return WWO::IsOnlineHost(World) ? World->GetGameState<AWWOGameState>() : nullptr;
 }
 
 void AWWOGameState::Bolt(UWorld* World, const FVector& From, const FVector& To, const FLinearColor& Color, float Lifetime, AActor* FromActor, AActor* ToActor)

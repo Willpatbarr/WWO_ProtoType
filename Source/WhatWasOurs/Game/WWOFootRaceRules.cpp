@@ -188,7 +188,7 @@ bool FWWOFootRaceRules::StartRace(const AController* By)
 {
 	// The host's own player only: a joiner's controller isn't local on the host (and has no call that starts it).
 	const APlayerController* Host = Cast<APlayerController>(By);
-	if (!bLobby || !Host || !Host->IsLocalController() || Mode.GetNetMode() == NM_Client)
+	if (!bLobby || !Host || !Host->IsLocalController() || WWO::IsJoiner(&Mode))
 	{
 		UE_LOG(LogWWO, Display, TEXT("FootRace: start refused (%s)"), By ? *By->GetName() : TEXT("nobody"));
 		return false;

@@ -258,7 +258,7 @@ void AWWOGameMode::LoadMap(UObject* WorldContext, FName Level)
 	// team deathmatch opens as one; a FootRace map opens as FootRace (UWWONetSubsystem::TravelAsPvP).
 	const bool bStayPvP = Mode && UWWONetSubsystem::TravelAsPvP(Level, Mode->bPvP, Mode->bFootRace);
 	const int32 StayBots = Mode ? Mode->Roster.OptionBots : -1;
-	const bool bListen = World->GetNetMode() == NM_ListenServer;
+	const bool bListen = WWO::IsOnlineHost(World);
 	FString Options = UWWONetSubsystem::MatchOptions(bListen, bStayPvP, StayBots);
 	// The firing tester restarting its own map stays the tester.
 	if (Mode && Mode->bTester && Level == FName(*UGameplayStatics::GetCurrentLevelName(World))) Options += Options.IsEmpty() ? TEXT("tester") : TEXT("?tester");
@@ -293,7 +293,7 @@ void AWWOGameMode::Tick(float DeltaSeconds)
 	WWO_PROF("GameMode");
 	Super::Tick(DeltaSeconds);
 	// Hosting: the game others see in their list follows this match (map, mode, players in it).
-	if (GetNetMode() == NM_ListenServer && (PublishLeft -= DeltaSeconds) <= 0.f)
+	if (WWO::IsOnlineHost(this) && (PublishLeft -= DeltaSeconds) <= 0.f)
 	{
 		PublishLeft = 2.f;
 		if (UWWONetSubsystem* Net = UWWONetSubsystem::Get(this)) Net->PublishMatch(this);

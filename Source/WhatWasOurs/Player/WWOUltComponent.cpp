@@ -203,7 +203,7 @@ void UWWOUltComponent::Release()
 	case EWWOUltKind::Entrench:
 		P->EntrenchLeft = EntrenchTime;
 		AWWOEntrenchRoots::Spawn(GetWorld(), P, EntrenchTime); // on this machine (looks only)
-		if (bHost && GetNetMode() == NM_ListenServer) P->MulticastEntrenchRoots(EntrenchTime); // and on the others
+		if (bHost && WWO::IsOnlineHost(GetOwner())) P->MulticastEntrenchRoots(EntrenchTime); // and on the others
 		break;
 	case EWWOUltKind::Beam: // the host's: its damage, and the Nectar it spends
 	{

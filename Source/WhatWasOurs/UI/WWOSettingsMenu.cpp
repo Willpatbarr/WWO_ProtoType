@@ -157,7 +157,7 @@ void UWWOSettingsMenu::Prepare()
 	{
 		bBuilt = true;
 		// Someone else's game: the tuning is the host's (see the header). Your own menu, alone or hosting, has everything.
-		bRestricted = P->GetNetMode() == NM_Client;
+		bRestricted = P->IsJoiner();
 		RegisterSections(P);
 		MarkPreferences();
 		RecordDefaults();

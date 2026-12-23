@@ -178,7 +178,7 @@ void UWWONetSubsystem::PublishMatch(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	const IOnlineSessionPtr S = Sessions();
-	if (!World || World->GetNetMode() != NM_ListenServer || !S.IsValid()) return;
+	if (!WWO::IsOnlineHost(World) || !S.IsValid()) return;
 	FOnlineSessionSettings* Settings = S->GetSessionSettings(SessionName);
 	if (!Settings) return;
 	const AGameStateBase* GS = World->GetGameState();
@@ -245,8 +245,7 @@ void UWWONetSubsystem::CancelSearch()
 
 bool UWWONetSubsystem::IsHosting() const
 {
-	const UWorld* World = GetWorld();
-	return World && World->GetNetMode() == NM_ListenServer;
+	return WWO::IsOnlineHost(GetWorld());
 }
 
 void UWWONetSubsystem::OnNetworkFailure(UWorld* World, UNetDriver* Driver, ENetworkFailure::Type Type, const FString& Error)
