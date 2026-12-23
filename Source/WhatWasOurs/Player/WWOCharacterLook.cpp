@@ -53,7 +53,7 @@ void AWWOCharacter::SetupVisuals(bool bLocal)
 	// Yours: the first-person gun and arms, and only your body's shadow (with your flora's grafts and
 	// frame part colors). Someone else's (online): their whole body on their flora's model, no gun.
 	bLocalVisuals = bLocal;
-	if (GetNetMode() != NM_Standalone) UE_LOG(LogWWO, Display, TEXT("Net visuals: %s set up as %s"), *GetName(), bLocal ? TEXT("mine") : TEXT("someone else's"));
+	if (WWO::IsOnline(this)) UE_LOG(LogWWO, Display, TEXT("Net visuals: %s set up as %s"), *GetName(), bLocal ? TEXT("mine") : TEXT("someone else's"));
 	Weapon->SetFirstPersonHidden(!bLocal);
 	if (bLocal)
 	{

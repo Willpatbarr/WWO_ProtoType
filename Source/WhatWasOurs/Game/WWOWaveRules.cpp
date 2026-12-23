@@ -168,7 +168,7 @@ void FWWOWaveRules::OnAnyoneDown()
 	if (State == EWWOWaveState::Idle || State == EWWOWaveState::Won || State == EWWOWaveState::Lost) return;
 	// Alone, a living ally keeps the run going (you respawn). Online, downed players stay down
 	// until revived, and only players can revive: everyone down loses.
-	bool bAnyoneUp = Mode.GetNetMode() == NM_Standalone && UWWOWorldSubsystem::Get(&Mode)->LivingTeammates().Num() > 0;
+	bool bAnyoneUp = !WWO::IsOnline(&Mode) && UWWOWorldSubsystem::Get(&Mode)->LivingTeammates().Num() > 0;
 	for (const AWWOCharacter* P : UWWOWorldSubsystem::Get(&Mode)->GetPlayers()) bAnyoneUp |= !P->Health->bDead;
 	if (!bAnyoneUp)
 	{

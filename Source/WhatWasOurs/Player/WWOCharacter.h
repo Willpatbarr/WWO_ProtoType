@@ -155,7 +155,7 @@ public:
 	// This machine's own human player: controlled here, and not a bot.
 	bool IsLocalHuman() const { return IsLocallyControlled() && IsPlayerControlled(); }
 	// Online, the host's copy of a character controlled on another machine (a joiner's).
-	bool IsHostCopyOfRemote() const { return HasAuthority() && !IsLocallyControlled() && GetNetMode() != NM_Standalone; }
+	bool IsHostCopyOfRemote() const { return HasAuthority() && !IsLocallyControlled() && WWO::IsOnline(this); }
 	// This machine joined someone else's game (NM_Client). Not the same as !HasAuthority() for effect
 	// actors; see docs/CONVENTIONS.md.
 	bool IsJoiner() const { return WWO::IsJoiner(this); }

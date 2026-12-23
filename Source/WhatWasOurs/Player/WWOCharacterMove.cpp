@@ -124,7 +124,7 @@ void AWWOCharacter::PrepareMovement(float DeltaSeconds)
 	}
 	TickMovement(DeltaSeconds);
 	// Online: keep the host's copy of your movement values and your flora current.
-	if (GetNetMode() != NM_Standalone && (MoveStatsCheck -= DeltaSeconds) <= 0.f)
+	if (WWO::IsOnline(this) && (MoveStatsCheck -= DeltaSeconds) <= 0.f)
 	{
 		MoveStatsCheck = 0.5f;
 		const TArray<float> Stats = LocalMoveStats();

@@ -127,7 +127,7 @@ void UWWOBodyComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 bool UWWOBodyComponent::Replicating() const
 {
 	const AActor* Owner = GetOwner();
-	return Owner && Owner->HasAuthority() && Owner->GetNetMode() != NM_Standalone && Owner->GetIsReplicated();
+	return Owner && Owner->HasAuthority() && WWO::IsOnline(Owner) && Owner->GetIsReplicated();
 }
 
 namespace

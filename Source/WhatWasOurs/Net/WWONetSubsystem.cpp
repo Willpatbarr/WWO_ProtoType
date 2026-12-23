@@ -1,6 +1,7 @@
 #include "Net/WWONetSubsystem.h"
 #include "WWOSwitches.h"
 #include "WWOVersion.h"
+#include "WWOTypes.h"
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
 #include "Game/WWOGameMode.h"
@@ -138,7 +139,7 @@ bool UWWONetSubsystem::WantsTitle(const UObject* WorldContext)
 		bShowTitle = WWOSwitches::Has(TEXT("WWOTitle")) || WWOSwitches::HasTitleTestSwitch() || !bDirect;
 		UE_LOG(LogWWO, Display, TEXT("Launch: %s"), bShowTitle ? TEXT("opening on the launch screen") : TEXT("straight into the game (a map or a -WWO switch on the command line, or Play-in-Editor)"));
 	}
-	if (!bShowTitle || World->GetNetMode() != NM_Standalone) return false;
+	if (!bShowTitle || WWO::IsOnline(World)) return false;
 	bShowTitle = false;
 	return true;
 }
