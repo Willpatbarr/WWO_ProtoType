@@ -75,7 +75,6 @@ const FWWOShellAnchorSet* WWOShellAnchors::Find(FName Part, const USkeletalMesh*
 	if (Part.IsNone() || !Mesh) return nullptr;
 	const FString Key = Part.ToString() + TEXT("|") + Mesh->GetPathName();
 	if (const TUniquePtr<FWWOShellAnchorSet>* Found = Cache.Find(Key)) return Found->Get();
-	Verify(Mesh);
 	// (Read directly, not through LoadCached: only the converted set is kept.)
 	const TSharedPtr<FJsonObject> Json = WWOConfig::Load(WWOConfig::Path(*FString::Printf(TEXT("ShellAnchors/%s.json"), *Part.ToString())));
 	if (!Json.IsValid())
@@ -430,81 +429,4 @@ bool FWWOShellSurface::Seat(const TArray<FVector>& Under, const FVector& Pivot, 
 	for (int32 i = 0; i < Under.Num(); ++i) Result.Gaps[i] = Ok[i] ? Gap[i] : NAN;
 	Result.TiltDeg = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(FVector::DotProduct(Result.Turn.RotateVector(Out), Out), -1.0, 1.0)));
 	return true;
-}
-
-void WWOShellAnchors::Verify(const USkeletalMesh* Mesh)
-{
-	static bool bDone = false;
-	if (bDone || !Mesh) return;
-	bDone = true;
-	const TSharedPtr<FJsonObject> Json = WWOConfig::Load(WWOConfig::Path(TEXT("ShellAnchors/SK_RobotSkeleton.json")));
-	const TSharedPtr<FJsonObject>* Seams = nullptr;
-	if (!Json.IsValid() || !Json->TryGetObjectField(TEXT("anchors"), Seams)) return;
-	// Each seam is its bone's head moved by a fixed amount (Art/Shells/tools/anchor_spec.py SEAMS, robot
-	// words: outer 6 cm at the shoulders; outer 3 and up 2 at the hips; outer 5 and up 3 at the neck's sides;
-	// none at the neck and waist), in rig cm.
-	const TMap<FString, FVector> Offsets = {
-		{ TEXT("seam_shoulder_l"), FVector(6, 0, 0) }, { TEXT("seam_shoulder_r"), FVector(-6, 0, 0) },
-		{ TEXT("seam_hip_l"), FVector(3, 0, 2) }, { TEXT("seam_hip_r"), FVector(-3, 0, 2) },
-		{ TEXT("seam_neck_l"), FVector(5, 0, 3) }, { TEXT("seam_neck_r"), FVector(-5, 0, 3) },
-	};
-	struct FGuess { const TCHAR* Name; TFunction<FVector(const FVector&)> Map; };
-	const FGuess Guesses[] = {
-		{ TEXT("(x, -y, z) [used]"), [](const FVector& V) { return FromRig(V); } },
-		{ TEXT("(x, y, z)"), [](const FVector& V) { return V; } },
-		{ TEXT("(-x, y, z)"), [](const FVector& V) { return FVector(-V.X, V.Y, V.Z); } },
-		{ TEXT("(-x, -y, z)"), [](const FVector& V) { return FVector(-V.X, -V.Y, V.Z); } },
-		{ TEXT("(y, x, z)"), [](const FVector& V) { return FVector(V.Y, V.X, V.Z); } },
-		{ TEXT("(-y, x, z)"), [](const FVector& V) { return FVector(-V.Y, V.X, V.Z); } },
-	};
-	for (const FGuess& G : Guesses)
-	{
-		float Worst = 0.f, Sum = 0.f;
-		int32 Count = 0;
-		FString Each;
-		for (const TPair<FString, TSharedPtr<FJsonValue>>& It : (*Seams)->Values)
-		{
-			const TSharedPtr<FJsonObject> O = It.Value->AsObject();
-			const FName Bone = NameOr(O, TEXT("bone"));
-			if (Mesh->GetRefSkeleton().FindBoneIndex(Bone) == INDEX_NONE) continue;
-			const FVector* Off = Offsets.Find(It.Key);
-			const FVector Joint = G.Map(Vec3(O, TEXT("p")) - (Off ? *Off : FVector::ZeroVector));
-			const float D = FVector::Dist(Joint, RefBone(Mesh, Bone).GetLocation());
-			Worst = FMath::Max(Worst, D);
-			Sum += D;
-			++Count;
-			Each += FString::Printf(TEXT(" %s %.2f"), *It.Key, D);
-		}
-		UE_LOG(LogWWO, Display, TEXT("Shell anchors: axes %s: seams to their joints in %s, mean %.2f cm, worst %.2f cm:%s"),
-			G.Name, *Mesh->GetName(), Count ? Sum / Count : -1.f, Worst, *Each);
-	}
-	// Where the joints actually are (mesh space), to read the axes off directly.
-	for (const TCHAR* Bone : { TEXT("neck_01"), TEXT("spine_01"), TEXT("upperarm_l"), TEXT("thigh_l"), TEXT("foot_l") })
-	{
-		const FVector L = RefBone(Mesh, Bone).GetLocation();
-		UE_LOG(LogWWO, Display, TEXT("Shell anchors: %s ref pose at (%.2f, %.2f, %.2f) in %s"), Bone, L.X, L.Y, L.Z, *Mesh->GetName());
-	}
-	// The parts' extents against their anchors: the crown's anchor at the head's top, feet at z = 0,
-	// the brow and the toes toward +y (the front).
-	const FBox Box = Mesh->GetImportedBounds().GetBox();
-	UE_LOG(LogWWO, Display, TEXT("Shell anchors: %s bounds (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f)"), *Mesh->GetName(),
-		Box.Min.X, Box.Min.Y, Box.Min.Z, Box.Max.X, Box.Max.Y, Box.Max.Z);
-	for (const TCHAR* Part : { TEXT("SK_Shell0_Head"), TEXT("SK_Shell0_Legs") })
-	{
-		const USkeletalMesh* PartMesh = LoadObject<USkeletalMesh>(nullptr, *FString::Printf(TEXT("/Game/WWO/Characters/RobotFrame/Shells/%s.%s"), Part, Part), nullptr, LOAD_NoWarn | LOAD_Quiet);
-		const TSharedPtr<FJsonObject> PartJson = WWOConfig::Load(WWOConfig::Path(*FString::Printf(TEXT("ShellAnchors/%s.json"), Part)));
-		const TSharedPtr<FJsonObject>* A = nullptr;
-		if (!PartMesh || !PartJson.IsValid() || !PartJson->TryGetObjectField(TEXT("anchors"), A)) continue;
-		const FBox B = PartMesh->GetImportedBounds().GetBox();
-		FString Line;
-		for (const TCHAR* Name : { TEXT("head_top"), TEXT("head_front"), TEXT("foot_top_l"), TEXT("ankle_outer_l") })
-		{
-			const TSharedPtr<FJsonObject>* O = nullptr;
-			if (!(*A)->TryGetObjectField(Name, O)) continue;
-			const FVector P = FromRig(Vec3(*O, TEXT("p")));
-			Line += FString::Printf(TEXT(" %s at (%.1f, %.1f, %.1f)"), Name, P.X, P.Y, P.Z);
-		}
-		UE_LOG(LogWWO, Display, TEXT("Shell anchors: %s bounds (%.1f, %.1f, %.1f) to (%.1f, %.1f, %.1f);%s"), Part,
-			B.Min.X, B.Min.Y, B.Min.Z, B.Max.X, B.Max.Y, B.Max.Z, *Line);
-	}
 }
