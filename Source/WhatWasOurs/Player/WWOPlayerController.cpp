@@ -662,7 +662,7 @@ void AWWOPlayerController::Rumble(float Weak, float Strong, float Seconds)
 void AWWOPlayerController::Hitstop(float Seconds)
 {
 	if (Seconds <= 0.f) return;
-	if (GetNetMode() != NM_Standalone) return; // time dilation is the whole world's: online a punch would slow everyone
+	if (WWO::IsOnline(this)) return; // time dilation is the whole world's: online a punch would slow everyone
 	HitstopLeft = Seconds;
 	UGameplayStatics::SetGlobalTimeDilation(this, 0.03f);
 }
@@ -819,7 +819,7 @@ void AWWOPlayerController::SetMenuMode(bool bOpen)
 	// Alone, a menu pauses the game. Online the match keeps running (the host's pause would freeze
 	// everyone); your character just ignores your input while a menu is open (AWWOCharacter::Pressed).
 	// (The firing tester's pane doesn't pause: its buttons run the player while the cursor is out.)
-	if (GetNetMode() == NM_Standalone || !bOpen) SetPause(bOpen && IsOtherMenuOpen());
+	if (!WWO::IsOnline(this) || !bOpen) SetPause(bOpen && IsOtherMenuOpen());
 	bShowMouseCursor = bOpen;
 	if (bOpen)
 	{

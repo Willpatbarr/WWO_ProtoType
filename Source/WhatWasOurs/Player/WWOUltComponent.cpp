@@ -137,15 +137,8 @@ void UWWOUltComponent::Begin()
 		Orb->SetUsingAbsoluteScale(true);
 		Orb->SetWorldScale3D(FVector(0.01f));
 		Orb->SetCastShadow(false);
-		OrbLight = NewObject<UPointLightComponent>(P);
-		OrbLight->SetupAttachment(Orb);
-		OrbLight->SetLightColor(Color);
-		OrbLight->SetIntensityUnits(ELightUnits::Unitless);
-		OrbLight->SetIntensity(2.f * 1500.f);
-		OrbLight->SetAttenuationRadius(300.f);
+		OrbLight = WWOFX::AddPointLight(P, Orb, Color, 2.f * 1500.f, 300.f);
 		OrbLight->SetUsingAbsoluteScale(true);
-		OrbLight->SetCastShadows(false); // like every other effect light: a shadowed point light redraws shadow maps around it
-		OrbLight->RegisterComponent();
 		PlaceOrb();
 	}
 	else
@@ -203,7 +196,7 @@ void UWWOUltComponent::Release()
 	case EWWOUltKind::Entrench:
 		P->EntrenchLeft = EntrenchTime;
 		AWWOEntrenchRoots::Spawn(GetWorld(), P, EntrenchTime); // on this machine (looks only)
-		if (bHost && GetNetMode() == NM_ListenServer) P->MulticastEntrenchRoots(EntrenchTime); // and on the others
+		if (bHost && WWO::IsOnlineHost(GetOwner())) P->MulticastEntrenchRoots(EntrenchTime); // and on the others
 		break;
 	case EWWOUltKind::Beam: // the host's: its damage, and the Nectar it spends
 	{
@@ -277,7 +270,7 @@ void UWWOUltComponent::UpdateUlt(float DeltaSeconds)
 			: (PC && P->IsLocallyControlled() && (PC->WasJustPressed(EWWOAction::Ult) || PC->ConsumeChord(EWWOChord::Ult))); // F, or L1 + R1
 		if (bPressed && ActivateUlt())
 		{
-			if (GetNetMode() == NM_Client)
+			if (WWO::IsJoiner(GetOwner()))
 			{
 				P->ServerUltAim(AimAtCast); // reliable and in order: there before the ult
 				P->ServerActivateUlt(); // the host runs it too (the blast, fog, roots or beam are its)

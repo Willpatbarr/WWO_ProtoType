@@ -1,9 +1,11 @@
 #include "Net/WWONetSubsystem.h"
 #include "WWOSwitches.h"
 #include "WWOVersion.h"
+#include "WWOTypes.h"
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
 #include "Game/WWOGameMode.h"
+#include "Game/WWOGameState.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Systems/WWOWorldSubsystem.h"
@@ -138,7 +140,7 @@ bool UWWONetSubsystem::WantsTitle(const UObject* WorldContext)
 		bShowTitle = WWOSwitches::Has(TEXT("WWOTitle")) || WWOSwitches::HasTitleTestSwitch() || !bDirect;
 		UE_LOG(LogWWO, Display, TEXT("Launch: %s"), bShowTitle ? TEXT("opening on the launch screen") : TEXT("straight into the game (a map or a -WWO switch on the command line, or Play-in-Editor)"));
 	}
-	if (!bShowTitle || World->GetNetMode() != NM_Standalone) return false;
+	if (!bShowTitle || WWO::IsOnline(World)) return false;
 	bShowTitle = false;
 	return true;
 }
@@ -177,13 +179,12 @@ void UWWONetSubsystem::PublishMatch(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	const IOnlineSessionPtr S = Sessions();
-	if (!World || World->GetNetMode() != NM_ListenServer || !S.IsValid()) return;
+	if (!WWO::IsOnlineHost(World) || !S.IsValid()) return;
 	FOnlineSessionSettings* Settings = S->GetSessionSettings(SessionName);
 	if (!Settings) return;
 	const AGameStateBase* GS = World->GetGameState();
 	// People only: a bot has a player state too, but doesn't take a place a joiner could have.
-	int32 Players = 0;
-	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
+	const int32 Players = AWWOGameState::PeopleIn(GS);
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	FOnlineSessionSettings Next = *Settings;
 	Next.NumPublicConnections = HostedCap(World); // the mode this map actually opened in (a map change can change it)
@@ -244,8 +245,7 @@ void UWWONetSubsystem::CancelSearch()
 
 bool UWWONetSubsystem::IsHosting() const
 {
-	const UWorld* World = GetWorld();
-	return World && World->GetNetMode() == NM_ListenServer;
+	return WWO::IsOnlineHost(GetWorld());
 }
 
 void UWWONetSubsystem::OnNetworkFailure(UWorld* World, UNetDriver* Driver, ENetworkFailure::Type Type, const FString& Error)
@@ -381,9 +381,7 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	if (!World) return Status;
 	const AGameStateBase* GS = World->GetGameState();
-	int32 Players = 0; // people: a bot has a player state too
-	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
-	Players = FMath::Max(Players, 1);
+	const int32 Players = FMath::Max(AWWOGameState::PeopleIn(GS), 1); // people: a bot has a player state too
 	FString Line;
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	switch (World->GetNetMode())

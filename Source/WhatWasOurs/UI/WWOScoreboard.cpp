@@ -46,7 +46,7 @@ int32 UWWOScoreboard::NativePaint(const FPaintArgs& Args, const FGeometry& Allot
 
 bool UWWOScoreboard::CanPick() const
 {
-	return GetWorld() && GetWorld()->GetNetMode() != NM_Client;
+	return GetWorld() && !WWO::IsJoiner(GetWorld());
 }
 
 void UWWOScoreboard::Open()

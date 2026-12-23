@@ -83,7 +83,7 @@ void AWWOCharacter::UpdateUseInput()
 
 void AWWOCharacter::UpdateReviveInput()
 {
-	if (GetNetMode() == NM_Standalone) return;
+	if (!WWO::IsOnline(this)) return;
 	const bool bHolding = !Health->bDead && Pressed(EWWOAction::Revive) && Health->FindReviveTarget();
 	if (HasAuthority()) Health->bWantsRevive = bHolding;
 	else if (bHolding != bSentRevive)

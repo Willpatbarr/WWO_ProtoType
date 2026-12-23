@@ -256,8 +256,7 @@ void UWWOWeaponComponent::Shoot()
 	// Online, a joiner's hits are shown here at once (TakeHit only flashes and numbers on a joiner)
 	// and sent to the host, which checks and applies them; a kill is predicted from the health the
 	// host last sent. The host's own shot applies directly. Either way the others see it.
-	const ENetMode Mode = GetWorld()->GetNetMode();
-	const bool bJoiner = Mode == NM_Client;
+	const bool bJoiner = WWO::IsJoiner(GetWorld());
 	FWWODamageBy By(P); // the host's own hits are credited to it (PvP)
 	FWWOGunShot NetShot;
 	NetShot.WeaponId = Weapon->Id;
@@ -291,7 +290,7 @@ void UWWOWeaponComponent::Shoot()
 		}
 	}
 	if (bJoiner) P->ServerGunShot(NetShot);
-	else if (Mode == NM_ListenServer) P->MulticastGunShot(NetShot.Origin, NetShot.Ends);
+	else if (WWO::IsOnlineHost(GetWorld())) P->MulticastGunShot(NetShot.Origin, NetShot.Ends);
 	// A joiner's kill perks wait for the host's word (OnKillsConfirmed); its kill marker doesn't.
 	bLastShotPredictedKill = bAnyKilled;
 	OnShotResult(FirstHit, Totals.Num(), bJoiner ? 0 : Kills, bAnyCritical);

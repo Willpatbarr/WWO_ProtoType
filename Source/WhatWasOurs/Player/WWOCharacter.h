@@ -152,10 +152,14 @@ public:
 	bool bUlting = false;           // the ult is playing: no moving or looking
 	AWWOPlayerController* GetWWOController() const;
 	class AWWOBotController* GetBot() const; // a bot player (PvP stress tests), else null
-	// This machine's own human player: controlled here, and not a bot.
+	// This machine's own human player: controlled here, and not a bot. Decided by the PlayerState
+	// (IsABot), so false for a joiner's own pawn until its PlayerState arrives (see OnRep_PlayerState).
 	bool IsLocalHuman() const { return IsLocallyControlled() && IsPlayerControlled(); }
 	// Online, the host's copy of a character controlled on another machine (a joiner's).
-	bool IsHostCopyOfRemote() const { return HasAuthority() && !IsLocallyControlled() && GetNetMode() != NM_Standalone; }
+	bool IsHostCopyOfRemote() const { return HasAuthority() && !IsLocallyControlled() && WWO::IsOnline(this); }
+	// This machine joined someone else's game (NM_Client). Not the same as !HasAuthority() for effect
+	// actors; see docs/CONVENTIONS.md.
+	bool IsJoiner() const { return WWO::IsJoiner(this); }
 	UWWOLoadoutSubsystem* GetLoadout() const;
 private:
 	bool bWeaponSawDead = false; // the weapon has been told of the death (or the respawn) it last saw

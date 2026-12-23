@@ -34,7 +34,10 @@ What the code does consistently, and what to reuse instead of rewriting. Paths a
 - Actors check `HasAuthority()`; components check the net mode.
 - A bot is locally controlled but not player controlled. "My human player" is
   `AWWOCharacter::IsLocalHuman()`; the host's copy of a joiner's character is `IsHostCopyOfRemote()`.
-  "In a networked game" is `WWO::IsOnline(Actor)`.
+  "In a networked game" is `WWO::IsOnline(Actor or World)`; "this machine joined" is `WWO::IsJoiner`
+  (`AWWOCharacter::IsJoiner()` on the character); "this machine hosts online" is `WWO::IsOnlineHost`.
+  These read the net mode: effect actors keep `HasAuthority()`, because the regression scenarios fake a
+  joiner's copy of them with `SetRole`.
 - Gameplay state changes on the host only. A joiner's `TakeHit` / `ApplyHit` is cosmetic and returns false.
 - Kit follows predict, confirm, refuse: the joiner acts at once, the host checks, `ClientKitRefused`
   undoes it and returns the charge.
@@ -116,6 +119,7 @@ Look here before writing a new one.
 | Living targets for an attacker | `UWWOWorldSubsystem::LivingTargets` |
 | Everyone within a radius (measure point, `<` / `<=`, who, line of sight); the nearest such; the best aim part in a cone | `ForEachTargetInRadius`, `NearestTargetInRadius` with an `FWWOAreaQuery`; `BestAimPart` (`Systems/WWOWorldSubsystem.h`) |
 | Team rules, the player behind an actor | `UWWOWorldSubsystem::CanHurt`, `TeamOf`, `IsPvP`, `PlayerOf` |
+| How many people (not bots) are in the game, on any machine | `AWWOGameState::PeopleIn(GameState)` (`AWWOGameMode::People()` on the host) |
 | A data asset by id | `FWWOLoadoutCatalog::FindById(L->Catalog.Weapons, Id)` (`Systems/WWOLoadoutCatalog.h`) |
 | The match's rules from game code (host only): its phase, the waves, team deathmatch, the tester | `AWWOGameMode::MatchState()`, `Waves()`, `Deathmatch()`, `Tester()` (`Game/WWOGameMode.h`; the rules in `Game/WWOMatchRules.h`) |
 | An enemy kind's class, data or spawn rules | `WWOEnemyKinds::Find(Id)` / `Of(Enemy)` (`Enemies/WWOEnemyKinds.h`); its data asset `L->EnemyDataAs<T>(Id)` |

@@ -64,7 +64,7 @@ void UWWOWeaponComponent::OnShotResult(AActor* FirstHit, int32 HitCount, int32 K
 	// Focus: a shot that hits nothing ends the streak.
 	PerkState.HitStreak = HitCount > 0 ? PerkState.HitStreak + 1 : 0;
 	// A joiner's arcs are the host's (ServerGunShot runs FWWOPerk::HostShot).
-	FWWOPerkShot Shot{ PerkState, GetWorld(), GetOwner(), FirstHit, HitCount, bCritical, GetNetMode() == NM_Client, Weapon->Damage };
+	FWWOPerkShot Shot{ PerkState, GetWorld(), GetOwner(), FirstHit, HitCount, bCritical, WWO::IsJoiner(GetOwner()), Weapon->Damage };
 	for (const FWWOPerk* Perk : WWOPerk::Equipped(*L)) if (Perk->OnShot) Perk->OnShot(Shot);
 	ApplyKillPerks(Kills);
 }

@@ -286,7 +286,7 @@ void UWWOWorldSubsystem::ConfirmHit(AActor* Victim, bool bCritical, bool bKilled
 {
 	AWWOCharacter* By = Cast<AWWOCharacter>(CurrentAttacker.Get());
 	if (!By || By == Victim || !By->IsPlayerControlled()) return; // bots and allies have no reticle
-	if (By->IsLocallyControlled())
+	if (By->IsLocalHuman())
 	{
 		FWWOTestTally::Count(&FWWOTestTally::HitsMarked);
 		if (!bAttackerSawHit) By->Weapon->OnHitConfirmed.Broadcast(bCritical, bKilled); // else the gun or fist marks it

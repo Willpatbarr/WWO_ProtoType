@@ -127,7 +127,7 @@ void UWWOBodyComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 bool UWWOBodyComponent::Replicating() const
 {
 	const AActor* Owner = GetOwner();
-	return Owner && Owner->HasAuthority() && Owner->GetNetMode() != NM_Standalone && Owner->GetIsReplicated();
+	return Owner && Owner->HasAuthority() && WWO::IsOnline(Owner) && Owner->GetIsReplicated();
 }
 
 namespace
@@ -234,7 +234,7 @@ void UWWOBodyComponent::BeginPlay()
 	if (!ModelKey.IsNone()) SetModel(ModelKey);
 	// Online, the host's first animation state can arrive before this (OnRep_Net found no anim instance
 	// then and dropped it): apply it now. Applied is still default, so each set field plays once.
-	if (GetNetMode() == NM_Client) OnRep_Net();
+	if (WWO::IsJoiner(GetOwner())) OnRep_Net();
 }
 
 // --- Character models ----------------------------------------------------------------------------

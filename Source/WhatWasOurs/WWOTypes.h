@@ -9,6 +9,7 @@
 #include "WWOTypes.generated.h"
 
 class AActor;
+class UWorld;
 struct FActorSpawnParameters;
 
 namespace WWO
@@ -17,6 +18,14 @@ namespace WWO
 
 	// Whether this actor is in a networked game (hosting or joined), not playing alone. False for null.
 	bool IsOnline(const AActor* Actor);
+	bool IsOnline(const UWorld* World);
+	// This machine joined someone else's game (NM_Client). False for null. Net mode, not role: effect
+	// actors keep asking HasAuthority() (the regression scenarios fake a joiner's copy with SetRole).
+	bool IsJoiner(const AActor* Actor);
+	bool IsJoiner(const UWorld* World);
+	// This machine hosts a networked game (NM_ListenServer): online and authoritative. False for null.
+	bool IsOnlineHost(const AActor* Actor);
+	bool IsOnlineHost(const UWorld* World);
 
 	// Godot's "move_toward".
 	inline float MoveToward(float From, float To, float Delta)
