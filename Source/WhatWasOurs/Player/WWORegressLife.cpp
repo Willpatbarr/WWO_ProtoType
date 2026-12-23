@@ -286,3 +286,30 @@ void FWWORegress::AddLifeScenarios(TArray<FWWORegressScenario>& Out, const UWWOL
 		Out.Add(S);
 	}
 }
+
+void FWWORegress::AddLateLifeScenarios(TArray<FWWORegressScenario>& Out, const UWWOLoadoutSubsystem& L)
+{
+	// A bark wall raised at a body's chest (an impact grenade going off against a dummy) stands on the
+	// floor under it, not on the body's hitboxes: base_z (the wall's bottom, relative to Home) is the floor's, 0.
+	// (wall_at is the actor, the wall box's centre: half its height up.)
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("wall.on_body");
+		TSharedRef<TWeakObjectPtr<AActor>> Dummy = MakeShared<TWeakObjectPtr<AActor>>();
+		S.Setup = [Dummy](FWWORegress& R) { *Dummy = R.SpawnDummy(R.Ahead(10.f), 5000.f); };
+		S.Step = [Dummy](FWWORegress& R, int32 Tick)
+		{
+			R.RecordBool(TEXT("dummy"), Dummy->IsValid());
+			const FVector Chest = R.Ahead(10.f) + FVector(0, 0, 120.f);
+			const AWWOBarkWall* Wall = AWWOBarkWall::Raise(R.World(), Chest, R.Home(), 3.f, 2.6f, 1.f, R.Player());
+			R.RecordBool(TEXT("made"), Wall != nullptr);
+			if (Wall)
+			{
+				R.RecordVec(TEXT("wall_at"), Wall->GetActorLocation());
+				R.Record(TEXT("base_z"), FString::Printf(TEXT("%.2f"), Wall->GetActorLocation().Z - Wall->Box->GetScaledBoxExtent().Z - R.Home().Z));
+			}
+			return true;
+		};
+		Out.Add(S);
+	}
+}

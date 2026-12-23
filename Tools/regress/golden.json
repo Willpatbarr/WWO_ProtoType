@@ -14409,6 +14409,12 @@
     "target_under_reticle": "1",
     "under_reticle": "bot"
   },
+  "wall.on_body": {
+    "base_z": "0.00",
+    "dummy": "1",
+    "made": "1",
+    "wall_at": "0.00,1000.00,130.00"
+  },
   "wave.queue.1": {
     "count": "12",
     "queue": "swarm,swarm,swarm,swarm,swarm,swarm,swarm,swarm,swarm,swarm,swarm,swarm",
