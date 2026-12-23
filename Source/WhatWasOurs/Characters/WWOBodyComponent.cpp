@@ -232,6 +232,9 @@ void UWWOBodyComponent::BeginPlay()
 	ApplyColors();
 	ForcePose("Idle_Unarmed"); // (arms down: the pose hitboxes and gear are measured in; whoever owns the body plays its own idle) Godot: force_pose("Idle") before measuring hitboxes and gear, then play("Idle")
 	if (!ModelKey.IsNone()) SetModel(ModelKey);
+	// Online, the host's first animation state can arrive before this (OnRep_Net found no anim instance
+	// then and dropped it): apply it now. Applied is still default, so each set field plays once.
+	if (GetNetMode() == NM_Client) OnRep_Net();
 }
 
 // --- Character models ----------------------------------------------------------------------------
