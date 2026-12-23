@@ -714,6 +714,21 @@ void AWWOBoss::Setup()
 	ShowShield();
 }
 
+void AWWOBoss::OnReset()
+{
+	// "Reset targets and enemies" (ResetTarget) gave it the Tank's health and the Tank's shield back:
+	// put back what Setup made it (its own health, no Tank shield). The rules own bShielded.
+	Super::OnReset();
+	Shield = 0.f;
+	MaxShield = 0.f;
+	if (HasAuthority() && BossHealth > 0.f)
+	{
+		MaxHealth = BossHealth;
+		Health = MaxHealth;
+	}
+	ShowShield();
+}
+
 void AWWOBoss::SetShielded(bool bOn)
 {
 	bShielded = bOn;

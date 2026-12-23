@@ -587,6 +587,11 @@ void FWWOAutoTest::UpdateAutoFootRaceTest(float DeltaTime)
 		if (Boss)
 		{
 			Check(Boss->bShielded && FMath::IsNearlyEqual(Boss->GetMaxHealth(), GM->BossMaxHealth), FString::Printf(TEXT("shielded, with %.0f health (%.0f)"), GM->BossMaxHealth, Boss->GetMaxHealth()));
+			// Settings' "Reset targets and enemies" on the boss alone (the lane rooms stay as they are; it has
+			// just spawned, so going back to its spawn point is no move).
+			Boss->ResetTarget();
+			Check(FMath::IsNearlyEqual(Boss->GetMaxHealth(), GM->BossMaxHealth) && Boss->GetShield() <= 0.f,
+				FString::Printf(TEXT("a settings reset keeps the boss's own health and no Tank shield (%.0f health, %.0f shield)"), Boss->GetMaxHealth(), Boss->GetShield()));
 			// On its platform (the boss room's floor is at its RoomArea's bottom), and in sight from the floor in front of it.
 			const float Floor = F->RoomCenter(Team, FWWOFootRaceRules::BossRoom).Z;
 			const float Feet = Boss->GetActorLocation().Z - Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();

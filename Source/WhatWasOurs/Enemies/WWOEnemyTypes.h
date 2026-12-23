@@ -174,6 +174,7 @@ public:
 
 protected:
 	virtual void Setup() override;
+	virtual void OnReset() override;
 	virtual float Absorb(float Damage, bool bCritical, const FVector& Point) override;
 	virtual float BodyHeight() const override { return 280.f * Size; }
 	virtual float BodyRadius() const override { return 45.f * Size; }
