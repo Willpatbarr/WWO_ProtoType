@@ -183,7 +183,7 @@ namespace
 			{ TEXT("Walk / Sprint"), TEXT("Jump"), TEXT("Crouch / Slide"), TEXT("Camera"), TEXT("HUD"), TEXT("Audio"), TEXT("Player"), TEXT("Aim Assist") },
 			{ TEXT("Melee"), TEXT("Grenades"), TEXT("Ult"), TEXT("Targets"), TEXT("DawnLotus") },
 			{ TEXT("Soldier"), TEXT("Swarm"), TEXT("Tank"), TEXT("Bots"), TEXT("Allies") },
-			{ TEXT("Maps"), TEXT("Multiplayer"), TEXT("PvP"), TEXT("Waves") },
+			{ TEXT("Maps"), TEXT("Multiplayer"), TEXT("PvP"), TEXT("FootRace"), TEXT("Waves") },
 		};
 		return Layout;
 	}

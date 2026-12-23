@@ -31,6 +31,7 @@ namespace
 	constexpr float PvPSettle = 4.f, PvPWaitLimit = 180.f;
 	int32 GPvPRound = 0;
 	TWeakObjectPtr<APlayerController> GPvPRound1;
+	float GPvPRestartT = 0.f; // the host's clock when the match ended (the restart must come within a limit)
 }
 
 void FWWOAutoTest::UpdateAutoPvPTest(float DeltaTime)
@@ -64,7 +65,15 @@ void FWWOAutoTest::UpdateAutoPvPTest(float DeltaTime)
 	if (AutoNetClock < 0.f) return;
 	const float T = AutoNetClock;
 	auto Crossed = [Before, T](float At) { return WWOTest::Crossed(Before, T, At); };
-	if (bHost && GPvPRound1.Get() == PC) return;
+	if (bHost && GPvPRound1.Get() == PC)
+	{
+		if (T > GPvPRestartT + 20.f)
+		{
+			UE_LOG(LogWWO, Warning, TEXT("AutoTest pvp: FAIL the match never restarted"));
+			WWOTest::Exit();
+		}
+		return; // restarting: this controller's world is on its way out
+	}
 	if (GPvPRound > 0 && GPvPRound1.Get() != PC)
 	{
 		if (!bHost && T > 1.f) { UE_LOG(LogWWO, Display, TEXT("AutoTest pvp: round 2 done (PvP %d), joiner leaving"), UWWOWorldSubsystem::IsPvP(PC)); WWOTest::Exit(); }
@@ -157,6 +166,7 @@ void FWWOAutoTest::UpdateAutoPvPTest(float DeltaTime)
 	{
 		GPvPRound = 1;
 		GPvPRound1 = PC;
+		GPvPRestartT = T;
 		UE_LOG(LogWWO, Display, TEXT("AutoTest pvp: match over at %.1f s: \"%s\"; host kills %d deaths %d, joiner kills %d deaths %d; restarting"), T,
 			GS ? *GS->StatusLine : TEXT("-"), MyPS ? MyPS->Kills : -1, MyPS ? MyPS->Deaths : -1, OtherPS ? OtherPS->Kills : -1, OtherPS ? OtherPS->Deaths : -1);
 	}

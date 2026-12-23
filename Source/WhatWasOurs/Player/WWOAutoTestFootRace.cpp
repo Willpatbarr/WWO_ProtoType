@@ -587,6 +587,11 @@ void FWWOAutoTest::UpdateAutoFootRaceTest(float DeltaTime)
 		if (Boss)
 		{
 			Check(Boss->bShielded && FMath::IsNearlyEqual(Boss->GetMaxHealth(), GM->BossMaxHealth), FString::Printf(TEXT("shielded, with %.0f health (%.0f)"), GM->BossMaxHealth, Boss->GetMaxHealth()));
+			// Settings' "Reset targets and enemies" on the boss alone (the lane rooms stay as they are; it has
+			// just spawned, so going back to its spawn point is no move).
+			Boss->ResetTarget();
+			Check(FMath::IsNearlyEqual(Boss->GetMaxHealth(), GM->BossMaxHealth) && Boss->GetShield() <= 0.f,
+				FString::Printf(TEXT("a settings reset keeps the boss's own health and no Tank shield (%.0f health, %.0f shield)"), Boss->GetMaxHealth(), Boss->GetShield()));
 			// On its platform (the boss room's floor is at its RoomArea's bottom), and in sight from the floor in front of it.
 			const float Floor = F->RoomCenter(Team, FWWOFootRaceRules::BossRoom).Z;
 			const float Feet = Boss->GetActorLocation().Z - Boss->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
@@ -754,6 +759,17 @@ void FWWOAutoTest::UpdateAutoFootRaceTest(float DeltaTime)
 		Check(GS && GS->bMatchOver && GS->MatchWinner == Team, TEXT("and every machine is told"));
 		Check(F->CoreOf(Team) == nullptr, TEXT("the cores go with the match"));
 		Shot(TEXT("88_footrace_win"));
+	}
+	// After the win a death counts for nothing (no death on the scoreboard, no energy, no kill).
+	static int32 DeathsAtWin = -1;
+	if (Crossed(K + 5.05f))
+	{
+		DeathsAtWin = PS ? PS->Deaths : -1;
+		P->Health->Kill();
+	}
+	if (Crossed(K + 5.35f))
+	{
+		Check(PS && PS->Deaths == DeathsAtWin, FString::Printf(TEXT("no deaths counted after the win (%d, was %d)"), PS ? PS->Deaths : -1, DeathsAtWin));
 	}
 	if (Crossed(K + 5.4f)) WWOTest::Exit();
 }

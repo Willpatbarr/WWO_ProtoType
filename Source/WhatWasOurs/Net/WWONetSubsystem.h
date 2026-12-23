@@ -77,6 +77,9 @@ public:
 	static const FWWOMapInfo* FindMap(FName Level);
 	static FString MapTitle(FName Level);
 	static FString MatchOptions(bool bListen, bool bPvP, int32 Bots); // the travel URL's options
+	// A map change or restart from a match that was (or wasn't) team deathmatch or FootRace: whether
+	// Level opens as team deathmatch, so the next match is one that map can run.
+	static bool TravelAsPvP(FName Level, bool bWasPvP, bool bWasFootRace);
 
 	// The gamer tag: the name other players see above your health bar. Asked for on the launch
 	// screen before hosting or joining, kept in Saved/WWO/GamerTag.txt, and sent to the host as the

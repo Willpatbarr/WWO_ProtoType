@@ -241,20 +241,26 @@ void AWWOGameMode::LoadMap(UObject* WorldContext, FName Level)
 	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
 	if (!World) return;
 	const AWWOGameMode* Mode = World->GetAuthGameMode<AWWOGameMode>();
-	const bool bStayPvP = Mode && Mode->bPvP; // a PvP match stays PvP (with its bots) across restarts and map changes
+	// A PvP match stays PvP (with its bots) across restarts and map changes; a map that can only run
+	// team deathmatch opens as one; a FootRace map opens as FootRace (UWWONetSubsystem::TravelAsPvP).
+	const bool bStayPvP = Mode && UWWONetSubsystem::TravelAsPvP(Level, Mode->bPvP, Mode->bFootRace);
 	const int32 StayBots = Mode ? Mode->Roster.OptionBots : -1;
+	const bool bListen = World->GetNetMode() == NM_ListenServer;
+	FString Options = UWWONetSubsystem::MatchOptions(bListen, bStayPvP, StayBots);
+	// The firing tester restarting its own map stays the tester.
+	if (Mode && Mode->bTester && Level == FName(*UGameplayStatics::GetCurrentLevelName(World))) Options += Options.IsEmpty() ? TEXT("tester") : TEXT("?tester");
 	switch (World->GetNetMode())
 	{
 	case NM_ListenServer:
 		UE_LOG(LogWWO, Display, TEXT("Net: host moving everyone to %s%s"), *Level.ToString(), bStayPvP ? TEXT(" (PvP)") : TEXT(""));
-		World->ServerTravel(Level.ToString() + TEXT("?") + UWWONetSubsystem::MatchOptions(true, bStayPvP, StayBots));
+		World->ServerTravel(Level.ToString() + TEXT("?") + Options);
 		break;
 	case NM_Client:
 		if (UWWONetSubsystem* Net = UWWONetSubsystem::Get(World)) Net->Status = TEXT("Only the host can restart or change maps");
 		UE_LOG(LogWWO, Display, TEXT("Net: only the host changes maps (asked for %s)"), *Level.ToString());
 		break;
 	default:
-		UGameplayStatics::OpenLevel(World, Level, true, UWWONetSubsystem::MatchOptions(false, bStayPvP, StayBots));
+		UGameplayStatics::OpenLevel(World, Level, true, Options);
 		break;
 	}
 }

@@ -232,6 +232,9 @@ void UWWOBodyComponent::BeginPlay()
 	ApplyColors();
 	ForcePose("Idle_Unarmed"); // (arms down: the pose hitboxes and gear are measured in; whoever owns the body plays its own idle) Godot: force_pose("Idle") before measuring hitboxes and gear, then play("Idle")
 	if (!ModelKey.IsNone()) SetModel(ModelKey);
+	// Online, the host's first animation state can arrive before this (OnRep_Net found no anim instance
+	// then and dropped it): apply it now. Applied is still default, so each set field plays once.
+	if (GetNetMode() == NM_Client) OnRep_Net();
 }
 
 // --- Character models ----------------------------------------------------------------------------
@@ -241,7 +244,8 @@ void UWWOBodyComponent::SetModel(FName Key)
 	USkeletalMeshComponent* Driver = GetMesh();
 	UE_LOG(LogWWO, Verbose, TEXT("Body %s: model '%s' (driver %s)"), *GetOwner()->GetName(), *Key.ToString(), Driver ? TEXT("yes") : TEXT("none"));
 	if (!Driver || (Key == ActiveModel && (Model || Key.IsNone()))) return;
-	ClearAnchorGrafts(); // (pinned to the model about to go; RebuildShell places them on the new one)
+	ClearAnchorGrafts(); // (pinned to the model about to go; RebuildGrafts places the new model's)
+	bAnchorGraftsLive = false; // that kit was for the old model; RebuildGrafts sets it again for the new one (OnRep_NetLook)
 	StopRobotLod();
 	for (const TArray<TObjectPtr<USkeletalMeshComponent>>* List : { &ShellParts, &FpShellParts })
 	{

@@ -4028,6 +4028,12 @@
     "speed_loader.round": "55",
     "two_in_slot.refused": "two_mods_in_the_barrel_slot"
   },
+  "hostcheck.nan": {
+    "gun_accepts_nan": "0",
+    "gun_nan_why": "damage_nan_over_13",
+    "melee_accepts_nan": "0",
+    "melee_nan_why": "damage_nan_over_1300"
+  },
   "hostcheck.rifle": {
     "adrenal_grip.always": "1",
     "adrenal_grip.burst": "1",
@@ -12856,6 +12862,15 @@
     "t360.at": "32.43,977.09,142.15",
     "t360.yaw": "-88.5656"
   },
+  "net.travel_mode": {
+    "footrace_to_arboretum": "1",
+    "footrace_to_cascade": "1",
+    "pvp_to_arena": "1",
+    "pvp_to_footrace": "0",
+    "waves_to_arena": "0",
+    "waves_to_ring": "1",
+    "waves_to_testrange": "0"
+  },
   "perk.burstrifle.burst_adrenal_grip.met": {
     "ammo_after_reload": "27",
     "ammo_used": "3",
@@ -14393,6 +14408,12 @@
     "sight_on_screen": "1",
     "target_under_reticle": "1",
     "under_reticle": "bot"
+  },
+  "wall.on_body": {
+    "base_z": "0.00",
+    "dummy": "1",
+    "made": "1",
+    "wall_at": "0.00,1000.00,130.00"
   },
   "wave.queue.1": {
     "count": "12",

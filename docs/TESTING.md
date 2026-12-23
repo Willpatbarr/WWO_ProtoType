@@ -18,6 +18,11 @@ Tools/close_game.sh   # closes a running game (never pkill -f on the project nam
   to). A run that is killed leaves `Loadout.autotest-backup` beside it; the next test run puts that back.
 - Screenshots: `Saved/AutoTest/<NN>_<name>.png`. The number prefix groups them by test.
 - Pick the narrowest switch that covers your change. The full run takes several minutes.
+- **Without a window** (while someone is using the Mac): add `-nosplash -RenderOffScreen -unattended` (and
+  `-nosound`). The game still draws at `-ResX`/`-ResY` and writes real screenshots, but opens no window and
+  never takes focus; every autotest, two-copy ones included, runs this way (checked 2026-12-22). `-nullrhi` alone is not enough
+  (its splash activates the app and makes a window). `Tools/regress.sh` does this for its no-draw mode always,
+  and for the drawn mode with `WWO_OFFSCREEN=1`.
 
 ## Regression scenarios
 

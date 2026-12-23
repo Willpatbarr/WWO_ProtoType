@@ -579,13 +579,13 @@ void FWWOFootRaceRules::UpdateRooms(float DeltaSeconds)
 	for (FRoom& Room : Rooms)
 	{
 		Room.Alive.RemoveAll([](const TWeakObjectPtr<AWWOEnemy>& E) { return !E.IsValid() || E->IsDead(); });
-		// A lane room spawns while it is its team's live room. The boss room holds BossRoomWave from the moment
-		// its boss is up until the match ends, core or no core (Will: a steady presence there): it fills
+		// Until the match ends: a lane room spawns while it is its team's live room. The boss room holds BossRoomWave
+		// from the moment its boss is up, core or no core (Will: a steady presence there): it fills
 		// BossWaveBurst a tick (a whole wave set up in one frame would hitch), then refills one every
 		// BossRoomRefill s.
 		const bool bBoss = Room.Index == BossRoom;
 		const AWWOBoss* RoomBoss = bBoss ? BossOf(Room.Team) : nullptr;
-		const bool bLive = bBoss ? RoomBoss && !RoomBoss->IsDead() && State == EWWOWaveState::Match : Room.Index == Furthest[Room.Team];
+		const bool bLive = State == EWWOWaveState::Match && (bBoss ? RoomBoss && !RoomBoss->IsDead() : Room.Index == Furthest[Room.Team]);
 		if (!bLive || Room.Spawns.IsEmpty()) continue;
 		const int32 Want = FMath::RoundToInt(bBoss ? Mode.BossRoomWave : Mode.LaneRoomEnemies);
 		const float Refill = bBoss ? Mode.BossRoomRefill : Mode.LaneRoomRefill;
@@ -651,6 +651,7 @@ void FWWOFootRaceRules::SpawnInRoom(FRoom& Room)
 
 void FWWOFootRaceRules::OnPlayerDied(AWWOCharacter* Victim)
 {
+	if (State != EWWOWaveState::Match) return; // after the win (or before the start) a death counts for nothing, as in team deathmatch (FWWOTeamDeathmatch::OnDeath)
 	const int32 VictimTeam = UWWOWorldSubsystem::TeamOf(Victim);
 	const bool bBreacher = InHub.Remove(Victim) > 0;
 	if (bBreacher)

@@ -24,11 +24,11 @@ namespace WWOConfig
 	TSharedPtr<FJsonObject> LoadCached(const TCHAR* Name);
 
 	// The player's own file, or with none on disk the one the build shipped with (Config/<ShippedName>).
-	// A saved file that exists but isn't valid JSON gives null: it does not fall back to the shipped one.
+	// A saved file that exists but isn't valid JSON falls back to the shipped one too (with a warning).
 	// bOutMine (optional): whether the player's own file was the one read.
 	TSharedPtr<FJsonObject> LoadSavedElseShipped(const FString& SavedFilePath, const TCHAR* ShippedName, bool* bOutMine = nullptr);
 
-	// Writes an object to a file as JSON. False when the file could not be written.
+	// Writes an object to a file as JSON (to FilePath.tmp, then moved over FilePath). False when the file could not be written.
 	bool Save(const FString& FilePath, const TSharedRef<FJsonObject>& Json);
 
 	// A 3-number array field (or 2 numbers and a zero, or one number for all three), else Default.

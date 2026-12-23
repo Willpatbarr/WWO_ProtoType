@@ -917,6 +917,9 @@ void FWWORegress::BuildScenarios()
 		AddWaveScenarios(List, *L);
 		AddLoadoutScenarios(List, *L);
 		AddMatchScenarios(List, *L);
+		// Last: new scenarios that spawn actors on the floor. The move.bot.wall / move.bot.roam walks
+		// change with what earlier scenarios spawned (docs/CODE_REVIEW_2026-11.md, 4.10), so these come after them.
+		AddLateLifeScenarios(List, *L);
 	}
 	// -WWORegressOnly=a,b: names containing any of the comma-separated texts. -WWORegressPerModeOnly:
 	// only the scenarios with one golden entry per mode (the drawn-only check, Tools/regress.sh).

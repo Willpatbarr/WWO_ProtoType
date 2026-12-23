@@ -321,10 +321,18 @@ void AWWOBarkWall::BeginPlay()
 
 AWWOBarkWall* AWWOBarkWall::Raise(UWorld* World, const FVector& Center, const FVector& FacingFrom, float WidthM, float HeightM, float Seconds, AActor* InOwner)
 {
-	// On the ground under the blast, facing the thrower.
+	// On the ground under the blast, facing the thrower: not on a body standing there (an impact-fused
+	// grenade goes off against one; hitboxes block ECC_Visibility). Cover still stops it, as before.
 	FVector Ground = Center;
-	FHitResult Hit;
-	if (World->LineTraceSingleByChannel(Hit, Center + FVector(0, 0, 50.f), Center - FVector(0, 0, 600.f), ECC_Visibility)) Ground = Hit.ImpactPoint;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(WWOWallGround), false);
+	for (int32 Try = 0; Try < 6; ++Try)
+	{
+		FHitResult Hit;
+		if (!World->LineTraceSingleByChannel(Hit, Center + FVector(0, 0, 50.f), Center - FVector(0, 0, 600.f), ECC_Visibility, Params)) break;
+		if (AActor* Under = Hit.GetActor(); Under && Cast<IWWOTargetable>(Under)) { Params.AddIgnoredActor(Under); continue; }
+		Ground = Hit.ImpactPoint;
+		break;
+	}
 	FVector Toward = FacingFrom - Ground;
 	Toward.Z = 0.f;
 	const FRotator Facing = Toward.Size() > 10.f ? Toward.Rotation() : FRotator::ZeroRotator;

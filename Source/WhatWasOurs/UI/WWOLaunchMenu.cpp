@@ -122,8 +122,9 @@ FString UWWOLaunchMenu::StatusLine() const
 	// while a game is starting. Not beside the host and local choices, where a search that
 	// finished late would say "no games found".
 	const UWWONetSubsystem* Net = UWWONetSubsystem::Get(this);
-	// Hosting or joining needs a gamer tag first (once everything else is picked, that is what's missing).
-	if (bSetup && StartedAt <= 0.0 && NeedsTag() && CanStart()) return TEXT("Enter a gamer tag to ") + FString(Connection == ConnJoin ? TEXT("join") : TEXT("host"));
+	// Hosting or joining needs a gamer tag first (once everything else is picked, that is what's missing;
+	// or once Join by address or Start was pressed without one).
+	if (bSetup && StartedAt <= 0.0 && NeedsTag() && (CanStart() || bAskedForTag)) return TEXT("Enter a gamer tag to ") + FString(Connection == ConnJoin ? TEXT("join") : TEXT("host"));
 	if (!Net || (bSetup && Connection != ConnJoin && StartedAt <= 0.0)) return FString();
 	return Net->Status;
 }
@@ -139,6 +140,7 @@ void UWWOLaunchMenu::Open()
 	Map = NAME_None;
 	Game = INDEX_NONE;
 	StartedAt = 0.0;
+	bAskedForTag = false;
 	if (const UWWONetSubsystem* Net = UWWONetSubsystem::Get(this)) TypedAddress = Net->GetLastJoinAddress();
 	SetVisibility(ESlateVisibility::Visible);
 	SetWorldHidden(true);
@@ -181,6 +183,7 @@ void UWWOLaunchMenu::ChooseConnection(int32 Choice)
 	if (StartedAt > 0.0) return;
 	bSetup = true;
 	Connection = Choice;
+	bAskedForTag = false;
 	Mode = ModeNone;
 	Map = NAME_None;
 	Game = INDEX_NONE;
@@ -265,7 +268,8 @@ void UWWOLaunchMenu::JoinByAddress(const FString& Typed)
 	TypedAddress = Typed;
 	if (NeedsTag()) // nobody joins without a name for the others to see
 	{
-		if (StatusText) StatusText->SetText(FText::FromString(TEXT("ENTER A GAMER TAG TO JOIN")));
+		bAskedForTag = true;
+		if (StatusText) StatusText->SetText(FText::FromString(StatusLine().ToUpper()));
 		if (TagBox) TagBox->SetKeyboardFocus();
 		return;
 	}
@@ -286,6 +290,7 @@ void UWWOLaunchMenu::Start()
 	if (!Net || !CanStart()) return;
 	if (NeedsTag()) // nobody hosts or joins without a name for the others to see
 	{
+		bAskedForTag = true;
 		if (StatusText) StatusText->SetText(FText::FromString(StatusLine()));
 		if (TagBox) TagBox->SetKeyboardFocus();
 		return;
@@ -341,8 +346,8 @@ void UWWOLaunchMenu::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	}
 	if (EmptyListText) EmptyListText->SetText(FText::FromString(EmptyListLine()));
 	bSeenSearching = Net->bSearching;
-	// Someone typing an address: a rebuild would take the box (and its caret) away. The list catches up after.
-	if (AddressBox && AddressBox->HasKeyboardFocus()) return;
+	// Someone typing an address or a gamer tag: a rebuild would take the box (and its caret) away. The list catches up after.
+	if ((AddressBox && AddressBox->HasKeyboardFocus()) || (TagBox && TagBox->HasKeyboardFocus())) return;
 	if (Net->GamesSerial != SeenGames && GamesSignature() == ShownGames)
 	{
 		SeenGames = Net->GamesSerial; // the same games as are showing: leave the list alone (no dropped click, no jump to the top)

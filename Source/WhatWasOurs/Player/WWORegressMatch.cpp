@@ -32,6 +32,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Player/WWOTestTally.h"
+#include "Net/WWONetSubsystem.h"
 
 namespace
 {
@@ -1084,6 +1085,29 @@ void FWWORegress::AddMatchScenarios(TArray<FWWORegressScenario>& Out, const UWWO
 			R.Record(TEXT("left.counts"), FString::Printf(TEXT("spawned %d extra %d new %d"), M::BotsSpawned(G), M::BotsExtra(G), NewBots(R, Known).Num()));
 			R.Record(TEXT("teams"), TeamsOf(R));
 			M::Done(R, *Run);
+			return true;
+		};
+		Out.Add(S);
+	}
+
+	// --- A map change or restart: which rules the next map opens with (UWWONetSubsystem::TravelAsPvP) ---
+	// (level, was team deathmatch, was FootRace): 1 = opens as team deathmatch.
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("net.travel_mode");
+		S.Step = [](FWWORegress& R, int32 Tick)
+		{
+			struct FCase { const TCHAR* Key; FName Level; bool bWasPvP, bWasFootRace; };
+			const FCase Cases[] = {
+				{ TEXT("footrace_to_arboretum"), "L_Arboretum", false, true },
+				{ TEXT("footrace_to_cascade"), "L_Cascade", false, true },
+				{ TEXT("pvp_to_footrace"), "L_FootRaceTest", true, false },
+				{ TEXT("pvp_to_arena"), "L_Arena", true, false },
+				{ TEXT("waves_to_arena"), "L_Arena", false, false },
+				{ TEXT("waves_to_ring"), "L_ArenaRing", false, false },
+				{ TEXT("waves_to_testrange"), "L_TestRange", false, false },
+			};
+			for (const FCase& C : Cases) R.RecordBool(C.Key, UWWONetSubsystem::TravelAsPvP(C.Level, C.bWasPvP, C.bWasFootRace));
 			return true;
 		};
 		Out.Add(S);

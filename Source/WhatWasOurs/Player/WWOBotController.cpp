@@ -146,6 +146,7 @@ void AWWOBotController::GiveKit(AWWOCharacter* Me)
 		// DawnLotus isn't in the random pick yet (its kit is a first pass; only -WWOBotFlora gives it to a bot).
 		TArray<FName> Pickable = Floras;
 		Pickable.Remove(WWOIds::Flora::DawnLotus);
+		if (Pickable.IsEmpty()) Pickable = Floras; // DawnLotus the only flora unlocked
 		Kit.Flora = Pickable[FMath::RandRange(0, Pickable.Num() - 1)];
 		// -WWOBotFlora=<id>: every bot is that flora (performance tests comparing the floras' models).
 		if (FString Forced; WWOSwitches::Value(TEXT("WWOBotFlora="), Forced) && Floras.Contains(FName(*Forced))) Kit.Flora = FName(*Forced);
@@ -593,7 +594,8 @@ void AWWOBotController::SetMove(const AWWOCharacter* Me, const FVector& WorldDir
 
 FString AWWOBotController::DebugState() const
 {
-	static const TCHAR* Names[] = { TEXT("roam"), TEXT("hunt"), TEXT("fight"), TEXT("retreat") };
+	static const TCHAR* Names[] = { TEXT("roam"), TEXT("hunt"), TEXT("fight"), TEXT("retreat"), TEXT("objective") };
+	static_assert(UE_ARRAY_COUNT(Names) == (int32)EState::Objective + 1, "one name per EState");
 	return FString::Printf(TEXT("%s foe=%s%s path=%d%s"), Names[(int32)State], *GetNameSafe(Foe.Get()), bFoeVisible ? TEXT(" (seen)") : TEXT(""),
 		Path.Points.Num(), Path.bPartial ? TEXT(" partial") : TEXT(""));
 }

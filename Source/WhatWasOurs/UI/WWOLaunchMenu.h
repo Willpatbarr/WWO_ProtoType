@@ -52,6 +52,7 @@ public:
 	bool CanStart() const;
 	void Start();
 	FString DebugState() const; // "setup host pvp L_Arboretum ready"
+	FString AutoTestStatus() const { return StatusLine(); } // the status line as the screen shows it (before upper-casing)
 
 private:
 	bool bOpen = false;
@@ -66,6 +67,7 @@ private:
 	bool bSeenSearching = false;
 	double NextSearch = 0.0; // real time of the next automatic search (Join)
 	double StartedAt = 0.0;  // real time START was pressed (0: not starting)
+	bool bAskedForTag = false; // Join or Host was pressed with no gamer tag: the status line asks for one until it's typed
 	UPROPERTY() TArray<TObjectPtr<UObject>> Handlers;
 	UPROPERTY() TObjectPtr<UTextBlock> StatusText;
 	UPROPERTY() TObjectPtr<UTextBlock> EmptyListText; // "Searching..." / "No games found", updated in place
