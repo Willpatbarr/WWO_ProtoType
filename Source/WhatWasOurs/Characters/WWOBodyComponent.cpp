@@ -244,7 +244,8 @@ void UWWOBodyComponent::SetModel(FName Key)
 	USkeletalMeshComponent* Driver = GetMesh();
 	UE_LOG(LogWWO, Verbose, TEXT("Body %s: model '%s' (driver %s)"), *GetOwner()->GetName(), *Key.ToString(), Driver ? TEXT("yes") : TEXT("none"));
 	if (!Driver || (Key == ActiveModel && (Model || Key.IsNone()))) return;
-	ClearAnchorGrafts(); // (pinned to the model about to go; RebuildShell places them on the new one)
+	ClearAnchorGrafts(); // (pinned to the model about to go; RebuildGrafts places the new model's)
+	bAnchorGraftsLive = false; // that kit was for the old model; RebuildGrafts sets it again for the new one (OnRep_NetLook)
 	StopRobotLod();
 	for (const TArray<TObjectPtr<USkeletalMeshComponent>>* List : { &ShellParts, &FpShellParts })
 	{
