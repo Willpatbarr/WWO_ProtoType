@@ -14,6 +14,7 @@
 #include "Data/WWOData.h"
 #include "Camera/CameraComponent.h"
 #include "Player/WWOTestTally.h"
+#include <limits>
 
 namespace
 {
@@ -479,6 +480,47 @@ void FWWORegress::AddGunScenarios(TArray<FWWORegressScenario>& Out, const UWWOLo
 				R.Record(K + TEXT("most.rested_far_hurt"), Allowance(Shot, Hit((*Dummies)[4].Get(), false), Limits));
 				R.Record(K + TEXT("most.rested_far_hurt_head"), Allowance(Shot, Hit((*Dummies)[4].Get(), true), Limits));
 			}
+			return true;
+		};
+		Out.Add(S);
+	}
+
+	// A NaN damage refused by the host's gun and punch checks (every comparison with a NaN is false,
+	// so a check written as "<= 0 or > most" let one through). Why: the reason each gave.
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("hostcheck.nan");
+		TSharedRef<TArray<TWeakObjectPtr<AActor>>> Dummies = MakeShared<TArray<TWeakObjectPtr<AActor>>>();
+		S.Setup = [Dummies](FWWORegress& R)
+		{
+			Dummies->Reset();
+			Dummies->Add(R.SpawnDummy(R.Ahead(10.f), 1000.f));  // shot at
+			Dummies->Add(R.SpawnDummy(R.Ahead(1.5f), 1000.f));  // punched (in reach)
+		};
+		S.Step = [Dummies](FWWORegress& R, int32 Tick)
+		{
+			AWWOCharacter* P = R.Player();
+			const float NaN = std::numeric_limits<float>::quiet_NaN();
+			FWWOGunLimits Limits;
+			FString Why;
+			if (!AWWOCharacter::GunLimits(R.Loadout(), R.WeaponAsset("rifle"), {}, Limits, Why)) { R.Record(TEXT("refused"), Words(Why)); return true; }
+			FWWOGunShot Shot;
+			Shot.WeaponId = "rifle";
+			Shot.Origin = P->EyeLocation();
+			FWWOGunHit Hit;
+			Hit.Target = (*Dummies)[0].Get();
+			Hit.Point = PartOf(Hit.Target.Get(), false);
+			Hit.Damage = NaN;
+			Limits.SinceShot = 10.f;
+			Why.Reset();
+			R.RecordBool(TEXT("gun_accepts_nan"), P->CheckGunHit(Shot, Hit, Limits, Why));
+			R.Record(TEXT("gun_nan_why"), Words(Why));
+			AActor* Punched = (*Dummies)[1].Get();
+			P->LastSwingTime = R.World()->GetTimeSeconds();
+			Why.Reset();
+			R.RecordBool(TEXT("melee_accepts_nan"), P->CheckMeleeHit(Punched, NaN, P->EyeLocation(), PartOf(Punched, false), Why));
+			R.Record(TEXT("melee_nan_why"), Words(Why));
+			P->LastSwingTime = -100.0;
 			return true;
 		};
 		Out.Add(S);

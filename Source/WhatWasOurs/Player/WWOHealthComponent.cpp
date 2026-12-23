@@ -122,7 +122,7 @@ void UWWOHealthComponent::TakeDamage(float Amount, bool bMelee)
 {
 	AWWOCharacter* P = Cast<AWWOCharacter>(GetOwner());
 	if (!IsHost()) return; // online, only the host deals damage (it replicates)
-	if (bDead || Amount <= 0.f || GodMode >= 0.5f || P->bUlting || P->EntrenchLeft > 0.f) return; // no damage during the ult or while entrenched
+	if (bDead || !(Amount > 0.f) || GodMode >= 0.5f || P->bUlting || P->EntrenchLeft > 0.f) return; // no damage during the ult or while entrenched
 	if (bMelee) Amount *= P->Abilities->IncomingMeleeMultiplier();
 	SinceDamage = 0.f;
 	const float ToShield = FMath::Min(Amount, Shield);

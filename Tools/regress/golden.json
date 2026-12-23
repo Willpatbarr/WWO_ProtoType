@@ -4028,6 +4028,12 @@
     "speed_loader.round": "55",
     "two_in_slot.refused": "two_mods_in_the_barrel_slot"
   },
+  "hostcheck.nan": {
+    "gun_accepts_nan": "0",
+    "gun_nan_why": "damage_nan_over_13",
+    "melee_accepts_nan": "0",
+    "melee_nan_why": "damage_nan_over_1300"
+  },
   "hostcheck.rifle": {
     "adrenal_grip.always": "1",
     "adrenal_grip.burst": "1",

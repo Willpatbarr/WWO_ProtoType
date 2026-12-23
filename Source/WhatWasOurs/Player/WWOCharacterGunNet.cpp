@@ -195,7 +195,7 @@ bool AWWOCharacter::CheckGunHit(const FWWOGunShot& Shot, const FWWOGunHit& Hit, 
 		if (bNearCrit) Most *= Limits.Crit;
 	}
 	Most *= GunSlack;
-	if (Hit.Damage <= 0.f || Hit.Damage > Most) { Why = FString::Printf(TEXT("damage %.0f over %.0f"), Hit.Damage, Most); return false; }
+	if (!(Hit.Damage > 0.f && Hit.Damage <= Most)) { Why = FString::Printf(TEXT("damage %.0f over %.0f"), Hit.Damage, Most); return false; } // also refuses a NaN
 	return CheckReach(Hit.Target, Shot.Origin, Hit.Point, Why);
 }
 
@@ -333,7 +333,7 @@ bool AWWOCharacter::CheckMeleeHit(AActor* Target, float Damage, const FVector& O
 		const float Fist = FMath::Max(Abilities->MeleeMultiplier(), Thornfist ? Thornfist->MeleeDamageMult : 1.f); // on here, or about to be (its use is on the way)
 		MaxDamage = M("melee_damage", Weapon->MeleeDamage) * Fist * FMath::Max(VeilMeleeMultiplier(), 1.f) * 1.15f;
 	}
-	if (Damage <= 0.f || Damage > MaxDamage) { Why = FString::Printf(TEXT("damage %.0f over %.0f"), Damage, MaxDamage); return false; }
+	if (!(Damage > 0.f && Damage <= MaxDamage)) { Why = FString::Printf(TEXT("damage %.0f over %.0f"), Damage, MaxDamage); return false; } // also refuses a NaN
 	if (GetWorld()->GetTimeSeconds() - LastSwingTime > 2.0) { Why = TEXT("no swing came before it"); return false; }
 
 	const double Since = GetWorld()->GetTimeSeconds() - LastMeleeHitTime;
