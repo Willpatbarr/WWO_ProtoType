@@ -553,4 +553,24 @@ void FWWORegress::AddLoadoutScenarios(TArray<FWWORegressScenario>& Out, const UW
 		};
 		Out.Add(S);
 	}
+
+	// Shell colours and another flora's kept picks: fields of the save and the net payload that no
+	// scenario above sets (save.md5 and net.md5 cover them only once something is in them). Last in
+	// the family, so it moves no other scenario.
+	UWWOFloraData* KeptFlora = FWWOLoadoutCatalog::FindById(L.Catalog.Floras, WWOIds::Flora::VeilSpore);
+	UWWOFloraData* WornFlora = FWWOLoadoutCatalog::FindById(L.Catalog.Floras, WWOIds::Flora::IronBark);
+	Add(TEXT("shell_colors"), [PutFlora, PutTraits, KeptFlora, WornFlora](FWWORegress& R, UWWOLoadoutSubsystem* Lo)
+	{
+		if (KeptFlora) { PutFlora(Lo, KeptFlora); PutTraits(Lo); } // VeilSpore's picks are kept when IronBark goes on
+		if (WornFlora) Lo->EquipFlora(WornFlora); // (not PutFlora, which forgets the flora it replaces)
+		Lo->SetShellColor(0, 0, FColor(179, 38, 30, 255));       // the first part's primary
+		Lo->SetShellColor(2, 2, FColor(48, 224, 255, 255));      // the third part's glow
+		Lo->SetShellColor(FWWOEquipped::ShellSkeleton, 1, FColor(20, 30, 40, 255)); // the skeleton's secondary
+		R.Record(TEXT("shell.any"), Lo->Equipped.AnyShellColor() ? 1 : 0);
+		R.Record(TEXT("shell.count"), Lo->Equipped.ShellColors.Num());
+		TArray<FString> Kept;
+		for (const TPair<FName, FWWOFloraSetup>& Pair : Lo->Equipped.FloraSetups) Kept.Add(Pair.Key.ToString());
+		Kept.Sort();
+		R.Record(TEXT("kept_floras"), Kept.Num() ? FString::Join(Kept, TEXT(",")) : FString(TEXT("-")));
+	});
 }
