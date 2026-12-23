@@ -99,6 +99,23 @@ void FWWOAutoTest::UpdateAutoTitleTest(float DeltaTime)
 			// friend over Tailscale joins). A typo is turned away first, on the same screen.
 			if (!JoinTyped.IsEmpty())
 			{
+				// Joining with no gamer tag: the screen asks for one, and keeps asking (the status line
+				// is redrawn every frame), until one is typed. The tag is only cleared in memory.
+				static FString SavedTag;
+				static bool bAskedNoTag = false;
+				if (TitleClock > 1.5f && Launch && !bAskedNoTag)
+				{
+					bAskedNoTag = true;
+					SavedTag = Net->GetGamerTag();
+					Net->SetGamerTag(TEXT(""), false);
+					Launch->JoinByAddress(JoinTyped);
+				}
+				if (TitleClock > 1.8f && Launch && bAskedNoTag && !SavedTag.IsEmpty())
+				{
+					Check(Launch->AutoTestStatus().ToUpper().Contains(TEXT("GAMER TAG")), FString::Printf(TEXT("joining with no gamer tag: the tag prompt stays up (status \"%s\")"), *Launch->AutoTestStatus()));
+					Net->SetGamerTag(SavedTag, false);
+					SavedTag.Reset();
+				}
 				if (TitleClock > 2.f && Launch)
 				{
 					Launch->JoinByAddress(TEXT("not an address!"));
