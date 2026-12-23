@@ -119,6 +119,7 @@ Look here before writing a new one.
 | Living targets for an attacker | `UWWOWorldSubsystem::LivingTargets` |
 | Everyone within a radius (measure point, `<` / `<=`, who, line of sight); the nearest such; the best aim part in a cone | `ForEachTargetInRadius`, `NearestTargetInRadius` with an `FWWOAreaQuery`; `BestAimPart` (`Systems/WWOWorldSubsystem.h`) |
 | Team rules, the player behind an actor | `UWWOWorldSubsystem::CanHurt`, `TeamOf`, `IsPvP`, `PlayerOf` |
+| How many people (not bots) are in the game, on any machine | `AWWOGameState::PeopleIn(GameState)` (`AWWOGameMode::People()` on the host) |
 | A data asset by id | `FWWOLoadoutCatalog::FindById(L->Catalog.Weapons, Id)` (`Systems/WWOLoadoutCatalog.h`) |
 | The match's rules from game code (host only): its phase, the waves, team deathmatch, the tester | `AWWOGameMode::MatchState()`, `Waves()`, `Deathmatch()`, `Tester()` (`Game/WWOGameMode.h`; the rules in `Game/WWOMatchRules.h`) |
 | An enemy kind's class, data or spawn rules | `WWOEnemyKinds::Find(Id)` / `Of(Enemy)` (`Enemies/WWOEnemyKinds.h`); its data asset `L->EnemyDataAs<T>(Id)` |
