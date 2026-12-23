@@ -134,7 +134,7 @@ void UWWOCharacterMovement::MoveAutonomous(float ClientTimeStamp, float DeltaTim
 {
 	// The host, running a move that arrived from its player: their input first.
 	AWWOCharacter* Owner = Cast<AWWOCharacter>(CharacterOwner);
-	if (Owner && GetCurrentNetworkMoveData())
+	if (Owner && Owner->HasAuthority() && GetCurrentNetworkMoveData()) // the host checking a joiner's move; a joiner replaying its own moves already has MoveIn from FWWOSavedMove::PrepMoveFor
 	{
 		Owner->MoveIn = static_cast<const FWWOMoveData*>(GetCurrentNetworkMoveData())->Input;
 		// A lunge or a launch comes with the velocity the player's machine gave it: no faster than
