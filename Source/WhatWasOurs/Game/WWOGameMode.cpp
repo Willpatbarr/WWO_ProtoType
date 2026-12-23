@@ -85,7 +85,7 @@ void AWWOGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	bPvP = UGameplayStatics::HasOption(Options, TEXT("pvp"));
 	bTester = !bPvP && (UGameplayStatics::HasOption(Options, TEXT("tester")) || WWOSwitches::Has(TEXT("WWOTester")));
 	// The one rules object of this match.
-	bFootRace = !bPvP && !bTester && (UGameplayStatics::HasOption(Options, TEXT("footrace")) || MapName.Contains(TEXT("FootRace")));
+	bFootRace = !bPvP && !bTester && (UGameplayStatics::HasOption(Options, TEXT("footrace")) || UWWONetSubsystem::IsFootRaceMap(LevelOf(MapName)));
 	if (bPvP) Rules = MakeUnique<FWWOTeamDeathmatch>(*this);
 	else if (bFootRace) Rules = MakeUnique<FWWOFootRaceRules>(*this);
 	else if (bTester) Rules = MakeUnique<FWWOTesterRules>(*this);

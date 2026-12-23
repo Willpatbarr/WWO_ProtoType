@@ -10,7 +10,6 @@
 // - LeaveToTitle(): ends or leaves the game and goes back to the launch screen.
 // The launch screen (UWWOLaunchMenu) shows when the game starts (WantsTitle), not on test runs.
 // - JoinAddress(Ip): joins a host directly (no search), e.g. "127.0.0.1" for a second copy on this Mac.
-// - Leave(): back to playing alone.
 // Command line (for testing): -WWOHost hosts on start; -WWOJoin finds and joins a LAN game,
 // -WWOJoin=<ip> joins that address (the launch screen's "join by address" box does the same).
 
@@ -30,6 +29,7 @@ struct FWWOMapInfo
 	FString Title, Blurb;
 	bool bPvP = false, bPvE = false;
 	int32 TeamSize = 4; // PvP players per team (a local PvP match fills both teams with bots)
+	bool bFootRace = false; // opens as FootRace (AWWOGameMode::InitGame), whatever the mode before
 };
 
 // An open game found on the LAN.
@@ -56,7 +56,7 @@ public:
 	// teams at the map's TeamSize. The one answer for the host's refusal (AWWOGameMode::PreLogin), the
 	// advertised places and the status line.
 	static int32 PlayerCap(FName Level, bool bPvP, bool bFootRace);
-	static bool IsFootRaceMap(FName Level); // FootRace is chosen by the map (AWWOGameMode::InitGame)
+	static bool IsFootRaceMap(FName Level); // the map table's bFootRace: FootRace is chosen by the map (AWWOGameMode::InitGame)
 
 	// bPvP: team deathmatch instead of waves. Bots: bot players in a PvP match (-1 = the host's Bots setting).
 	void Host(FName Map, bool bPvP = false, int32 Bots = -1);
@@ -106,7 +106,6 @@ public:
 	bool JoinTyped(const FString& Typed);
 	static bool CleanAddress(const FString& Typed, FString& Out);
 	const FString& GetLastJoinAddress() const { return LastJoinAddress; }
-	void Leave();
 
 	// What it's doing, for the menu ("Searching...", "No LAN games found", "Lost the connection"...).
 	FString Status;

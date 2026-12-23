@@ -34,7 +34,7 @@ packaged Mac build (Windows later). Read HANDOFF.md first for project convention
   predates the networking code: **re-run the script.**
 - **Sessions:** `Net/WWONetSubsystem` (LAN via OnlineSubsystemNull, `DefaultPlatformService=Null`):
   `Host(Map)` (create LAN session, reopen map `?listen`), `FindAndJoin()`, `JoinAddress(ip)`,
-  `Leave()`. Command line: `-WWOHost`, `-WWOJoin` (LAN search), `-WWOJoin=<ip>`; handled once from
+  `LeaveToTitle()`. Command line: `-WWOHost`, `-WWOJoin` (LAN search), `-WWOJoin=<ip>`; handled once from
   `AWWOPlayerController::BeginPlay`. The launch screen has the buttons now (and Settings > Multiplayer).
 - **Game state:** `Game/WWOGameState` replicates the wave line; the HUD reads it. Game mode binds
   every player's death, loses only when nobody is up, spawns enemies away from all players.

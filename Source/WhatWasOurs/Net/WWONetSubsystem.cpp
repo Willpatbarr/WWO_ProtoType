@@ -50,7 +50,7 @@ const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
 		{ "L_Arboretum", TEXT("Arboretum"), TEXT("4 v 4 · greenhouses over a tunnel"), true, false, 4 },
 		{ "L_Cascade", TEXT("Cascade"), TEXT("6 v 6 · decks and bridges over the falls"), true, true, 6 },
 		{ "L_TestRange", TEXT("Test Range"), TEXT("Gray-box sandbox, no waves"), false, true, 4 },
-		{ "L_FootRaceTest", TEXT("FootRace Test"), TEXT("4 v 4 · two lanes of rooms and a hub"), false, true, 4 },
+		{ "L_FootRaceTest", TEXT("FootRace Test"), TEXT("4 v 4 · two lanes of rooms and a hub"), false, true, 4, true },
 	};
 	return List;
 }
@@ -72,7 +72,8 @@ int32 UWWONetSubsystem::PlayerCap(FName Level, bool bPvP, bool bFootRace)
 
 bool UWWONetSubsystem::IsFootRaceMap(FName Level)
 {
-	return Level.ToString().Contains(TEXT("FootRace"));
+	const FWWOMapInfo* Info = FindMap(Level);
+	return Info && Info->bFootRace;
 }
 
 FString UWWONetSubsystem::MapTitle(FName Level)
@@ -605,15 +606,6 @@ void UWWONetSubsystem::JoinAddress(const FString& Address)
 	const FString Url = TravelUrl(Address);
 	UE_LOG(LogWWO, Display, TEXT("Net: joining %s (%s)"), *Address, *Url);
 	PC->ClientTravel(GamerTag.IsEmpty() ? Url : Url + TagOption(), TRAVEL_Absolute); // the host names you from it
-}
-
-void UWWONetSubsystem::Leave()
-{
-	EndSession();
-	Status = FString();
-	const UWorld* World = GetWorld();
-	// The same map alone, in the mode it was (a PvP map's spawn points aren't for waves).
-	if (World) UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(World)), true, MatchOptions(false, UWWOWorldSubsystem::IsPvP(World), -1));
 }
 
 void UWWONetSubsystem::HandleCommandLine(const UObject* WorldContext)
