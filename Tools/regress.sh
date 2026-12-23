@@ -13,6 +13,7 @@
 # Closes a running game first. Prints the DIFF lines and the result of each mode; in "both" and
 # "update-new", also fails if the two modes disagree on a scenario meant to give the same numbers in both.
 # Exit code 0 only if every mode passed. Never builds. UE (engine folder) can be set in the environment.
+# The no-draw mode never opens a window; WWO_OFFSCREEN=1 draws the window mode off screen too.
 UE="${UE:-/Volumes/UnrealSSD/Epic Games/UE_5.8}"
 PROJ_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 PROJ="$PROJ_DIR/WhatWasOurs.uproject"
@@ -30,7 +31,14 @@ source "$PROJ_DIR/Tools/close_game.sh"
 run_mode() { # $1 = norender | render, then extra switches
 	local mode="$1"; shift
 	local view
-	if [ "$mode" = "render" ]; then view=(-windowed -ResX=640 -ResY=360); else view=(-nullrhi); fi
+	# No window and no focus change: -nullrhi alone still shows the splash (which activates the app) and
+	# makes a real window; -nosplash -RenderOffScreen -unattended give Slate dummy windows. The drawn mode
+	# renders off screen the same way (same numbers) with WWO_OFFSCREEN=1.
+	local off=(-nosplash -RenderOffScreen -unattended)
+	if [ "$mode" = "render" ]; then
+		view=(-windowed -ResX=640 -ResY=360)
+		[ "${WWO_OFFSCREEN:-0}" = "1" ] && view+=("${off[@]}")
+	else view=(-nullrhi "${off[@]}"); fi
 	local log="$OUT/run-$mode.log"
 	close_game
 	local started=$(date +%s)
