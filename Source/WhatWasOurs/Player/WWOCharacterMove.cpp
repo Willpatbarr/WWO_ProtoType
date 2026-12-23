@@ -540,7 +540,7 @@ void AWWOCharacter::HandleJump(const FVector& WishDir)
 	Move->Velocity.Z = LaunchSpeed(Height) * WWO::M;
 	Move->SetMovementMode(MOVE_Falling);
 	MoveState.JumpsUsed += 1;
-	UWWOSound::PlayFor(this, "jump");
+	if (!bClientUpdating) UWWOSound::PlayFor(this, "jump"); // not again while the engine replays moves after a correction
 	float AirSpeed = FVector2D(Move->Velocity.X, Move->Velocity.Y).Size() / WWO::M;
 	if (MoveState.JumpsUsed > 1 && !WishDir.IsNearlyZero())
 	{
@@ -599,7 +599,7 @@ void AWWOCharacter::Landed(const FHitResult& Hit)
 	Super::Landed(Hit);
 	const float FallSpeed = FMath::Max(-GetCharacterMovement()->Velocity.Z / WWO::M, LastFallSpeed);
 	LastFallSpeed = 0.f;
-	UWWOSound::PlayFor(this, "land", FMath::Clamp(FallSpeed / 8.f, 0.3f, 1.2f));
+	if (!bClientUpdating) UWWOSound::PlayFor(this, "land", FMath::Clamp(FallSpeed / 8.f, 0.3f, 1.2f)); // not again in a replay
 	Land(FallSpeed);
 }
 
