@@ -85,7 +85,7 @@ void UWWOAbilityComponent::UpdateAbilities(float DeltaSeconds)
 		FWWOAbilityState& S = State(A->Id);
 		S.Charge = Recharged;
 		S.ActiveLeft = FMath::Max(S.ActiveLeft - DeltaSeconds, 0.f);
-		if (bPressed && !PlayerBusy() && ActivateAbility(A) && GetNetMode() == NM_Client)
+		if (bPressed && !PlayerBusy() && ActivateAbility(A) && WWO::IsJoiner(GetOwner()))
 		{
 			if (AWWOCharacter* Me = Cast<AWWOCharacter>(GetOwner())) Me->ServerUseAbility(Slot, Me->AimForward()); // the host runs it too
 		}

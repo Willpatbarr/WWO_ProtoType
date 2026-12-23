@@ -98,7 +98,7 @@ void UWWOGrenadeComponent::Release()
 	// Where it leaves your (left) hand, relative to the camera.
 	const FVector Hand = P->Camera->GetComponentTransform().TransformPosition(FVector(50.f, -8.f, -6.f));
 	// Online a joiner's grenade is the host's (built there from this player's loadout); everyone sees it fly.
-	if (GetNetMode() == NM_Client) P->ServerThrowGrenade(Hand, Dir);
+	if (WWO::IsJoiner(GetOwner())) P->ServerThrowGrenade(Hand, Dir);
 	else ThrowFrom(Hand, Dir);
 }
 

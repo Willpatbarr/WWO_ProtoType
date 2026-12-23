@@ -217,7 +217,7 @@ void AWWOCharacter::CaptureMoveInput()
 	}
 	In.SpeedScale = Abilities->SpeedMultiplier() * Weapon->MoveMultiplier() * SlowMultiplier();
 	In.ExtraJumps = (uint8)FMath::Clamp(Abilities->ExtraJumps(), 0, 255);
-	if (GetNetMode() == NM_Client) In.Quantize();
+	if (IsJoiner()) In.Quantize();
 	MoveIn = In;
 }
 

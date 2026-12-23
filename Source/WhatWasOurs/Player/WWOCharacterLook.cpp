@@ -154,7 +154,7 @@ void AWWOCharacter::SendPose(float DeltaSeconds)
 	// a second, and the host's copy of you poses its body, which replicates to everyone else.
 	PoseRaise = LocalRaise();
 	PosePitch = FMath::RadiansToDegrees(Pitch);
-	if (GetNetMode() != NM_Client || (PoseSendLeft -= DeltaSeconds) > 0.f) return;
+	if (!IsJoiner() || (PoseSendLeft -= DeltaSeconds) > 0.f) return;
 	PoseSendLeft = 0.1f;
 	const uint8 Raise = (uint8)FMath::RoundToInt(FMath::Clamp(PoseRaise, 0.f, 1.f) * 255.f);
 	const int8 Look = (int8)FMath::Clamp(FMath::RoundToInt(PosePitch), -89, 89);

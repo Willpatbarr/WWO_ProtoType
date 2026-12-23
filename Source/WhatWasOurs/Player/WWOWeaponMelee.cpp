@@ -40,9 +40,8 @@ void UWWOWeaponComponent::UpdateMelee(float DeltaSeconds)
 		AActor* Target = FindLungeTarget();
 		MeleeTarget = Target;
 		// Online, the punch shows on your full body for everyone else (the host's copy replicates it).
-		const ENetMode Mode = GetNetMode();
-		if (Mode == NM_Client) P->ServerMeleeSwing();
-		if (Mode != NM_Standalone) P->PlaySwingOnBody();
+		if (WWO::IsJoiner(GetOwner())) P->ServerMeleeSwing();
+		if (WWO::IsOnline(GetOwner())) P->PlaySwingOnBody();
 		if (Target && P->EntrenchLeft <= 0.f) P->StartLunge(Target); // rooted by Entrench: punch in place
 	}
 	if (!bMeleeing) return;
@@ -127,7 +126,7 @@ void UWWOWeaponComponent::MeleeStrike()
 	bool bKilled;
 	{
 		TGuardValue<bool> Seen(UWWOWorldSubsystem::bAttackerSawHit, true); // this punch marks its hit once, below
-		if (GetNetMode() == NM_Client)
+		if (WWO::IsJoiner(GetOwner()))
 		{
 			// A joiner shows the hit now (flash, number) and predicts the kill from the health the host
 			// last sent; the host applies it and the knockback.
@@ -156,7 +155,7 @@ void UWWOWeaponComponent::MeleeImpact(AActor* TargetActor, bool bKilled, const F
 	const UWWOLoadoutSubsystem* Loadout = UWWOLoadoutSubsystem::Get(this);
 	const UWWOFloraData* Flora = Loadout ? Loadout->GetFlora() : nullptr;
 	const FLinearColor Color = Flora && Flora->GraftColor.A > 0.f ? Flora->GraftColor : FLinearColor(0.25f, 0.55f, 1.f);
-	if (GetNetMode() == NM_Client)
+	if (WWO::IsJoiner(GetOwner()))
 	{
 		// A joiner shows its own discharge now; the host runs the rest (ServerMeleeHit).
 		if (const UWWOAbilityData* Thornfist = P->Abilities->ThornfistActive())
@@ -174,7 +173,7 @@ void UWWOWeaponComponent::MeleeImpact(AActor* TargetActor, bool bKilled, const F
 	P->AddRecoil(FMath::DegreesToRadians(MeleeJolt * Boost), 0.f, 0.02f, 1.f, 0.12f); // the view snaps up and settles
 	StartPunch(MeleePunchFov * Boost, MeleePunchRoll * Boost, MeleePunchTime);
 	Rumble(MeleeRumbleWeak * Boost, MeleeRumbleStrong * Boost, MeleeRumbleTime * Boost);
-	if (GetNetMode() != NM_Client) MeleeKnockBack(TargetActor, bKilled); // a joiner's is the host's (it moves the target)
+	if (!WWO::IsJoiner(GetOwner())) MeleeKnockBack(TargetActor, bKilled); // a joiner's is the host's (it moves the target)
 	if (AWWOPlayerController* PC = P->GetWWOController()) PC->Hitstop(MeleeHitstop * Boost);
 }
 

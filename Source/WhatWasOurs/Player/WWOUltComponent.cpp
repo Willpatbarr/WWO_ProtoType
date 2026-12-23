@@ -277,7 +277,7 @@ void UWWOUltComponent::UpdateUlt(float DeltaSeconds)
 			: (PC && P->IsLocallyControlled() && (PC->WasJustPressed(EWWOAction::Ult) || PC->ConsumeChord(EWWOChord::Ult))); // F, or L1 + R1
 		if (bPressed && ActivateUlt())
 		{
-			if (GetNetMode() == NM_Client)
+			if (WWO::IsJoiner(GetOwner()))
 			{
 				P->ServerUltAim(AimAtCast); // reliable and in order: there before the ult
 				P->ServerActivateUlt(); // the host runs it too (the blast, fog, roots or beam are its)
