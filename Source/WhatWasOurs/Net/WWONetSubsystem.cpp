@@ -323,7 +323,10 @@ bool UWWONetSubsystem::JoinTyped(const FString& Typed)
 	FFileHelper::SaveStringToFile(LastJoinAddress, *LastAddressPath());
 	CancelSearch();
 	EndSession(); // a session from an earlier game this run
-	JoinAddress(Address);
+	// A name with no dot and no port ("will-mac-mini", a Tailscale short name) reads as a map name to the
+	// engine's URL parser (URL.cpp): give it the usual port so it reads as a host.
+	const FString Travel = Address.Contains(TEXT(":")) ? Address : FString::Printf(TEXT("%s:%d"), *Address, UsualPort);
+	JoinAddress(Travel);
 	return true;
 }
 
