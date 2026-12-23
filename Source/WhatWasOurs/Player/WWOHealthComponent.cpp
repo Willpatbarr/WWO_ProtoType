@@ -150,7 +150,7 @@ void UWWOHealthComponent::DamageCameFrom(const FVector& From)
 {
 	AWWOCharacter* P = Cast<AWWOCharacter>(GetOwner());
 	if (!IsHost() || bDead || GodMode >= 0.5f || P->bUlting || P->EntrenchLeft > 0.f || !P->IsPlayerControlled()) return; // as TakeDamage; bots have no HUD
-	if (P->IsLocallyControlled()) AddDamageMark(From);
+	if (P->IsLocalHuman()) AddDamageMark(From);
 	else P->ClientDamageFrom(From);
 }
 

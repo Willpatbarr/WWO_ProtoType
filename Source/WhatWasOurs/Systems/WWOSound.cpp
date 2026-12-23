@@ -129,8 +129,8 @@ void UWWOSound::PlayFlat(const UObject* Context, FName Event, float Volume)
 void UWWOSound::PlayFor(const AActor* Who, FName Event, float Volume)
 {
 	if (!Who) return;
-	const APawn* Pawn = Cast<APawn>(Who);
-	if (Pawn && Pawn->IsLocallyControlled() && Pawn->IsPlayerControlled()) PlayFlat(Who, Event, Volume);
+	const AWWOCharacter* P = Cast<AWWOCharacter>(Who); // every caller passes a character
+	if (P && P->IsLocalHuman()) PlayFlat(Who, Event, Volume);
 	else Play(Who, Event, Who->GetActorLocation(), Volume);
 }
 

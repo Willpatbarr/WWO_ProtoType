@@ -76,7 +76,7 @@ void UWWOAbilityComponent::UpdateAbilities(float DeltaSeconds)
 			if (Charge(A) >= 1.f && !State(A->Id).bArmed)
 			{
 				State(A->Id).bArmed = true;
-				if (P->IsLocallyControlled() || Bot) UWWOSound::PlayFor(P, "ability"); // the sound of it coming ready
+				if (P->IsLocallyControlled()) UWWOSound::PlayFor(P, "ability"); // the sound of it coming ready (a bot on the host is locally controlled)
 			}
 			continue;
 		}
