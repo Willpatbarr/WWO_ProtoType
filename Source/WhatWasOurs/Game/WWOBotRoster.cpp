@@ -13,6 +13,20 @@
 #include "WhatWasOurs.h"
 #include "EngineUtils.h"
 
+namespace
+{
+	// Bots on each team (people are not counted), leaving out Except; Out, if given, gets every bot.
+	void BotsPerTeam(UWorld* World, int32 Count[2], const AController* Except = nullptr, TArray<AWWOBotController*>* Out = nullptr)
+	{
+		for (TActorIterator<AWWOBotController> It(World); It; ++It)
+		{
+			if (Out) Out->Add(*It);
+			if (*It == Except) continue;
+			if (const AWWOPlayerState* PS = It->GetPlayerState<AWWOPlayerState>(); PS && PS->Team >= 0 && PS->Team <= 1) ++Count[PS->Team];
+		}
+	}
+}
+
 int32 FWWOBotRoster::Wanted(const AWWOGameMode& GM) const
 {
 	// The launch screen's count when it gave one (a local match fills the map's teams exactly), else
@@ -38,11 +52,7 @@ void FWWOBotRoster::Update(AWWOGameMode& GM, FWWOMatchRules& Match)
 	if (TeamBots[0] >= 0 && TeamBots[1] >= 0)
 	{
 		int32 Have[2] = { 0, 0 };
-		for (TActorIterator<AWWOBotController> It(World); It; ++It)
-		{
-			const AWWOPlayerState* PS = It->GetPlayerState<AWWOPlayerState>();
-			if (*It != Bot && PS && PS->Team >= 0 && PS->Team <= 1) ++Have[PS->Team];
-		}
+		BotsPerTeam(World, Have, Bot);
 		if (Have[0] < TeamBots[0]) GM.SetTeam(Bot->GetPlayerState<AWWOPlayerState>(), 0);
 		else if (Have[1] < TeamBots[1]) GM.SetTeam(Bot->GetPlayerState<AWWOPlayerState>(), 1);
 	}
@@ -75,11 +85,7 @@ void FWWOBotRoster::RetireFor(AWWOGameMode& GM, AController* Joiner)
 	// One bot leaves, from the bigger team, so the match stays the size it was.
 	int32 Count[2] = { 0, 0 };
 	TArray<AWWOBotController*> BotsNow;
-	for (TActorIterator<AWWOBotController> It(GM.GetWorld()); It; ++It)
-	{
-		BotsNow.Add(*It);
-		if (const AWWOPlayerState* PS = It->GetPlayerState<AWWOPlayerState>(); PS && PS->Team >= 0 && PS->Team <= 1) ++Count[PS->Team];
-	}
+	BotsPerTeam(GM.GetWorld(), Count, nullptr, &BotsNow);
 	if (BotsNow.Num() == 0) return;
 	const int32 From = Count[1] > Count[0] ? 1 : 0;
 	AWWOBotController* Leaving = BotsNow[0];
