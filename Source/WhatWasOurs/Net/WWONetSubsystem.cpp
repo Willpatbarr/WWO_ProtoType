@@ -67,6 +67,16 @@ FString UWWONetSubsystem::MatchOptions(bool bListen, bool bPvP, int32 Bots)
 	return FString::Join(Parts, TEXT("?"));
 }
 
+bool UWWONetSubsystem::TravelAsPvP(FName Level, bool bWasPvP, bool bWasFootRace)
+{
+	if (Level.ToString().Contains(TEXT("FootRace"))) return false; // FootRace is chosen by the map (AWWOGameMode::InitGame); "pvp" would override it
+	const FWWOMapInfo* Info = FindMap(Level);
+	if (!Info) return bWasPvP;
+	if (Info->bPvP && !Info->bPvE) return true;      // a PvP-only map is never waves
+	if (bWasFootRace) return Info->bPvP;              // a team match stays a team match where the map has teams
+	return bWasPvP;                                   // otherwise as before (the PvP autotest restarts on L_Arena with pvp)
+}
+
 FString UWWONetSubsystem::CleanTag(const FString& Typed)
 {
 	FString Out;

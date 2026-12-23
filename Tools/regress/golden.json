@@ -12862,6 +12862,15 @@
     "t360.at": "32.43,977.09,142.15",
     "t360.yaw": "-88.5656"
   },
+  "net.travel_mode": {
+    "footrace_to_arboretum": "1",
+    "footrace_to_cascade": "1",
+    "pvp_to_arena": "1",
+    "pvp_to_footrace": "0",
+    "waves_to_arena": "0",
+    "waves_to_ring": "1",
+    "waves_to_testrange": "0"
+  },
   "perk.burstrifle.burst_adrenal_grip.met": {
     "ammo_after_reload": "27",
     "ammo_used": "3",
