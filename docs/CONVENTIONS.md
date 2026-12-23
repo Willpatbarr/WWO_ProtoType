@@ -34,7 +34,10 @@ What the code does consistently, and what to reuse instead of rewriting. Paths a
 - Actors check `HasAuthority()`; components check the net mode.
 - A bot is locally controlled but not player controlled. "My human player" is
   `AWWOCharacter::IsLocalHuman()`; the host's copy of a joiner's character is `IsHostCopyOfRemote()`.
-  "In a networked game" is `WWO::IsOnline(Actor)`.
+  "In a networked game" is `WWO::IsOnline(Actor or World)`; "this machine joined" is `WWO::IsJoiner`
+  (`AWWOCharacter::IsJoiner()` on the character); "this machine hosts online" is `WWO::IsOnlineHost`.
+  These read the net mode: effect actors keep `HasAuthority()`, because the regression scenarios fake a
+  joiner's copy of them with `SetRole`.
 - Gameplay state changes on the host only. A joiner's `TakeHit` / `ApplyHit` is cosmetic and returns false.
 - Kit follows predict, confirm, refuse: the joiner acts at once, the host checks, `ClientKitRefused`
   undoes it and returns the charge.

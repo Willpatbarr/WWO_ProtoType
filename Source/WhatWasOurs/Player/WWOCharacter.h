@@ -156,6 +156,9 @@ public:
 	bool IsLocalHuman() const { return IsLocallyControlled() && IsPlayerControlled(); }
 	// Online, the host's copy of a character controlled on another machine (a joiner's).
 	bool IsHostCopyOfRemote() const { return HasAuthority() && !IsLocallyControlled() && GetNetMode() != NM_Standalone; }
+	// This machine joined someone else's game (NM_Client). Not the same as !HasAuthority() for effect
+	// actors; see docs/CONVENTIONS.md.
+	bool IsJoiner() const { return WWO::IsJoiner(this); }
 	UWWOLoadoutSubsystem* GetLoadout() const;
 private:
 	bool bWeaponSawDead = false; // the weapon has been told of the death (or the respawn) it last saw

@@ -23,6 +23,31 @@ bool WWO::IsOnline(const AActor* Actor)
 	return Actor && Actor->GetNetMode() != NM_Standalone;
 }
 
+bool WWO::IsOnline(const UWorld* World)
+{
+	return World && World->GetNetMode() != NM_Standalone;
+}
+
+bool WWO::IsJoiner(const AActor* Actor)
+{
+	return Actor && Actor->GetNetMode() == NM_Client;
+}
+
+bool WWO::IsJoiner(const UWorld* World)
+{
+	return World && World->GetNetMode() == NM_Client;
+}
+
+bool WWO::IsOnlineHost(const AActor* Actor)
+{
+	return Actor && Actor->GetNetMode() == NM_ListenServer;
+}
+
+bool WWO::IsOnlineHost(const UWorld* World)
+{
+	return World && World->GetNetMode() == NM_ListenServer;
+}
+
 
 FActorSpawnParameters WWO::AlwaysSpawn(AActor* Owner)
 {
