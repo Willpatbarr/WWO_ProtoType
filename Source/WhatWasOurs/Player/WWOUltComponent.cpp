@@ -137,15 +137,8 @@ void UWWOUltComponent::Begin()
 		Orb->SetUsingAbsoluteScale(true);
 		Orb->SetWorldScale3D(FVector(0.01f));
 		Orb->SetCastShadow(false);
-		OrbLight = NewObject<UPointLightComponent>(P);
-		OrbLight->SetupAttachment(Orb);
-		OrbLight->SetLightColor(Color);
-		OrbLight->SetIntensityUnits(ELightUnits::Unitless);
-		OrbLight->SetIntensity(2.f * 1500.f);
-		OrbLight->SetAttenuationRadius(300.f);
+		OrbLight = WWOFX::AddPointLight(P, Orb, Color, 2.f * 1500.f, 300.f);
 		OrbLight->SetUsingAbsoluteScale(true);
-		OrbLight->SetCastShadows(false); // like every other effect light: a shadowed point light redraws shadow maps around it
-		OrbLight->RegisterComponent();
 		PlaceOrb();
 	}
 	else
