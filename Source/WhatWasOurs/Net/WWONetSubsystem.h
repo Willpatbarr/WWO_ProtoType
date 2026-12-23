@@ -89,7 +89,11 @@ public:
 	const FString& GetGamerTag() const { return GamerTag; }
 	void SetGamerTag(const FString& Typed, bool bSave = true);
 	FString WithName(const FString& Options) const; // Options plus ?Tag=<tag> when there is one (AWWOGameMode::InitNewPlayer reads it)
-	void JoinAddress(const FString& Address);
+	void JoinAddress(const FString& Address); // travels to TravelUrl(Address)
+	// The travel URL for an address: unchanged for an IP or a dotted name; a bare machine name
+	// ("localhost", a Tailscale short name) gets the protocol written out and a port, the only form the
+	// engine's URL parser reads as a host (see the .cpp).
+	static FString TravelUrl(const FString& Address);
 	// Join by a typed address: an IP ("100.101.102.103"), a machine name (a Tailscale name works),
 	// either with ":port". LAN search can't see across Tailscale, so remote friends join this way.
 	// False (and Status says why) when it isn't an address. The last one is kept in

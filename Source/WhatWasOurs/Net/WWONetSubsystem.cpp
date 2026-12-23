@@ -333,11 +333,22 @@ bool UWWONetSubsystem::JoinTyped(const FString& Typed)
 	FFileHelper::SaveStringToFile(LastJoinAddress, *LastAddressPath());
 	CancelSearch();
 	EndSession(); // a session from an earlier game this run
-	// A name with no dot and no port ("will-mac-mini", a Tailscale short name) reads as a map name to the
-	// engine's URL parser (URL.cpp): give it the usual port so it reads as a host.
-	const FString Travel = Address.Contains(TEXT(":")) ? Address : FString::Printf(TEXT("%s:%d"), *Address, UsualPort);
-	JoinAddress(Travel);
+	JoinAddress(Address);
 	return true;
+}
+
+FString UWWONetSubsystem::TravelUrl(const FString& Address)
+{
+	// The engine's URL parser (URL.cpp, FURL::FURL) reads a word with no dot as a map name, and with
+	// ":port" takes the text before the colon for a protocol whenever it has no dot ("localhost:7777"
+	// fails as InvalidURL). With the protocol written out ("unreal://") it parses no second protocol, and
+	// "name:port" then reads as host and port. The net driver resolves the name off the game thread
+	// (FNetConnectionAddressResolution); a name that doesn't resolve fails like an unreachable address.
+	if (Address.Contains(TEXT("://"))) return Address;
+	FString HostPart = Address, Port;
+	if (!Address.Split(TEXT(":"), &HostPart, &Port, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) Port = FString::FromInt(UsualPort);
+	if (HostPart.Contains(TEXT("."))) return Address; // an IP or a dotted name already reads as a host
+	return FString::Printf(TEXT("%s://%s:%s"), *FURL::UrlConfig.DefaultProtocol, *HostPart, *Port);
 }
 
 FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
@@ -567,8 +578,9 @@ void UWWONetSubsystem::JoinAddress(const FString& Address)
 	Status = TEXT("Joining ") + Address;
 	bVersionRefused = false;
 	bShowTitle = false;
-	UE_LOG(LogWWO, Display, TEXT("Net: joining %s"), *Address);
-	PC->ClientTravel(GamerTag.IsEmpty() ? Address : Address + TagOption(), TRAVEL_Absolute); // the host names you from it
+	const FString Url = TravelUrl(Address);
+	UE_LOG(LogWWO, Display, TEXT("Net: joining %s (%s)"), *Address, *Url);
+	PC->ClientTravel(GamerTag.IsEmpty() ? Url : Url + TagOption(), TRAVEL_Absolute); // the host names you from it
 }
 
 void UWWONetSubsystem::Leave()

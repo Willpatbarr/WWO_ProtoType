@@ -1112,4 +1112,24 @@ void FWWORegress::AddMatchScenarios(TArray<FWWORegressScenario>& Out, const UWWO
 		};
 		Out.Add(S);
 	}
+
+	// --- Joining by address: the travel URL and how the engine's URL parser reads it (UWWONetSubsystem::TravelUrl) ---
+	// Each: "<url> | valid <0|1> host <host> port <port>". A bare name must read as a host, not a protocol or a map.
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("net.join_url");
+		S.Step = [](FWWORegress& R, int32 Tick)
+		{
+			const TCHAR* Typed[] = { TEXT("localhost"), TEXT("localhost:7778"), TEXT("will-mac-mini"), TEXT("127.0.0.1"), TEXT("127.0.0.1:7777"),
+				TEXT("100.101.102.103:7780"), TEXT("will-mac-mini.tail1234.ts.net") };
+			for (const TCHAR* T : Typed)
+			{
+				const FString Url = UWWONetSubsystem::TravelUrl(T);
+				const FURL Parsed(nullptr, *Url, TRAVEL_Absolute);
+				R.Record(T, FString::Printf(TEXT("%s | valid %d host %s port %d"), *Url, Parsed.Valid, *Parsed.Host, Parsed.Port));
+			}
+			return true;
+		};
+		Out.Add(S);
+	}
 }
