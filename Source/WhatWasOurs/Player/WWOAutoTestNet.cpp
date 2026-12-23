@@ -63,6 +63,7 @@ namespace
 	// (and its test state) is new after a map change; this isn't.
 	int32 GAutoNetRound = 0;
 	TWeakObjectPtr<APlayerController> GAutoNetRound1; // the controller that finished round 1 (round 2 runs on the next one)
+	float GAutoNetRestartT = 0.f; // the host's clock when it downed both players (the restart must come within a limit)
 }
 
 void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
@@ -111,7 +112,15 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 	if (AutoNetClock < 0.f) return;
 	const float T = AutoNetClock;
 	auto Crossed = [Before, T](float At) { return WWOTest::Crossed(Before, T, At); };
-	if (bHost && GAutoNetRound1.Get() == PC) return; // restarting: this controller's world is on its way out
+	if (bHost && GAutoNetRound1.Get() == PC)
+	{
+		if (T > GAutoNetRestartT + 15.f)
+		{
+			UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL everyone down didn't restart the run"));
+			WWOTest::Exit();
+		}
+		return; // restarting: this controller's world is on its way out
+	}
 	if (GAutoNetRound > 0 && GAutoNetRound1.Get() != PC)
 	{
 		if (!bHost && T > 1.f) { UE_LOG(LogWWO, Display, TEXT("AutoTest net: round 2 done, joiner leaving")); WWOTest::Exit(); }
@@ -459,16 +468,11 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 			// Everyone down loses the round, and a lost round restarts the run (online that's a ServerTravel).
 			GAutoNetRound = 1;
 			GAutoNetRound1 = PC;
+			GAutoNetRestartT = T;
 			Other->Health->Kill();
 			P->Health->Kill();
 			const AWWOGameMode* GM = World->GetAuthGameMode<AWWOGameMode>();
 			UE_LOG(LogWWO, Display, TEXT("AutoTest net: host downed both players (%d players): round lost %d"), Players.Num(), GM && GM->MatchState() == EWWOWaveState::Lost);
-			return;
-		}
-		if (Crossed(RestartAt + 8.f))
-		{
-			UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL everyone down didn't restart the run; restarting by hand"));
-			if (AWWOGameMode* GM = World->GetAuthGameMode<AWWOGameMode>()) GM->Restart();
 			return;
 		}
 		if (bAutoNetSawOther && !Other)
