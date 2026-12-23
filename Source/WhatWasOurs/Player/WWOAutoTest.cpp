@@ -104,7 +104,17 @@ TSharedPtr<FWWOAutoTest> FWWOAutoTest::MakeIfAsked(AWWOPlayerController& Control
 		WWOTest::GuardLoadout(); // and the saved loadout comes back as it was when the run closes
 	}
 	const FWWOAutoTestModes Modes = FWWOAutoTestModes::Read(Controller);
-	if (!Modes.Any()) return nullptr; // no test asked for: no driver
+	if (!Modes.Any())
+	{
+		// A -WWOAutoTest... switch that names no test (a typo) would start the guard and the FAIL
+		// count and then just play the game, with nothing to end it.
+		if (WWOSwitches::HasAutoTestSwitch())
+		{
+			UE_LOG(LogWWO, Warning, TEXT("AutoTest: FAIL unknown test switch (no -WWOAutoTest... switch on the command line names a test)"));
+			WWOTest::Exit();
+		}
+		return nullptr; // no test asked for: no driver
+	}
 	return MakeShared<FWWOAutoTest>(Controller, Modes);
 }
 
@@ -132,6 +142,7 @@ void FWWOAutoTest::Tick(float DeltaTime)
 		Regress->Tick(); // counts ticks, not DeltaTime
 		return;
 	}
+	WWOTest::Deadline(TimeLimit());
 	if (bPerfTest)
 	{
 		if (AWWOCharacter* P = PC->GetWWOCharacter()) UpdatePerfTest(P, DeltaTime);
@@ -148,6 +159,23 @@ void FWWOAutoTest::Tick(float DeltaTime)
 	else if (bJoinerStress) LogJoinerStress(DeltaTime);
 	else if (bAutoTestNet) UpdateAutoNetTest(DeltaTime);
 	else if (bAutoTest) UpdateAutoTest(DeltaTime);
+}
+
+double FWWOAutoTest::TimeLimit() const
+{
+	// Real seconds a run may take before it counts as stuck: about four times the longest normal run
+	// of its kind. The perf test, the joiner's stress log and the FootRace bot match time themselves.
+	static const double Asked = []
+	{
+		float S = 0.f;
+		return WWOSwitches::Value(TEXT("WWOTestLimit="), S) ? double(S) : -1.0;
+	}();
+	if (Asked >= 0.0) return Asked;
+	if (bPerfTest || bJoinerStress || bAutoTestFootRaceBots) return 0.0;
+	const bool bFullRun = bAutoTest && !bAutoTestMenusOnly && !bAutoTestBodyOnly && !bAutoTestGraftsOnly && !bAutoTestMapsOnly && !bAutoTestModsOnly
+		&& !bAutoTestTitle && !bAutoTestTabs && !bAutoTestHover && !bAutoTestTester && !bAutoTestFootRace && !bAutoTestSurfaces && !bAutoTestLobby
+		&& !bAutoTestPvP && !bAutoTestNet;
+	return bFullRun ? 1200.0 : 600.0;
 }
 
 void FWWOAutoTest::Shot(const TCHAR* Name)

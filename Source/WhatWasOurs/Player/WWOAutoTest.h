@@ -57,6 +57,7 @@ public:
 	FWWOAutoTest(AWWOPlayerController& Controller, const FWWOAutoTestModes& Modes);
 
 	void Tick(float DeltaTime); // real seconds: the one update for the mode the switches picked
+	double TimeLimit() const;   // real seconds before the run counts as stuck (WWOTest::Deadline)
 
 	// The actors a test spawned and holds (as the controller's UPROPERTYs did).
 	virtual void AddReferencedObjects(FReferenceCollector& Collector) override;

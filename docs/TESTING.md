@@ -13,6 +13,10 @@ Tools/close_game.sh   # closes a running game (never pkill -f on the project nam
 
 - Result: the run ends with `AutoTest result: PASS` or `AutoTest result: FAIL (n)`; the exit code is 1 on
   failure. Find the failures with `grep "AutoTest.*FAIL" /tmp/run.log`.
+- No run hangs: one still going after its limit (real time; 1200 s for the full run, 600 s for the others,
+  `-WWOTestLimit=<s>` to change it) ends with `AutoTest: FAIL did not finish in N s`. The perf test, the
+  joiner's stress log and the FootRace bot match keep their own limits. A `-WWOAutoTest...` switch that
+  names no test (a typo) ends at once with `AutoTest: FAIL unknown test switch`.
 - Your saved loadout is safe: a test run copies `Saved/SaveGames/Loadout.sav` aside as it starts and puts
   the same bytes back as the game closes (a `TestRun: saved loadout put back ...` line says when it had
   to). A run that is killed leaves `Loadout.autotest-backup` beside it; the next test run puts that back.

@@ -15,8 +15,12 @@
 
 namespace WWOTest
 {
-	void Watch();     // start counting (safe to call again)
+	void Watch();     // start counting (safe to call again); the run's clock starts at the first call
 	int32 Failures();
+	// A run that is still going LimitSeconds (real time) after Watch() first ran logs
+	// `AutoTest: FAIL did not finish in N s` and exits, so a test stuck on a missing precondition ends
+	// in a FAIL instead of running forever. Call every frame; Limit <= 0 does nothing.
+	void Deadline(double LimitSeconds);
 	void Exit();
 	// Exit with this many failures, the result line starting with Label ("Regress result: PASS").
 	void ExitWith(int32 Failed, const TCHAR* Label);
