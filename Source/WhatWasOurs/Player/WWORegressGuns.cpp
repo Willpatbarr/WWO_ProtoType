@@ -37,6 +37,7 @@ namespace
 		bool bReloadAfter = false; // then reload, timing it
 		bool bRateAfter = false;   // then hold the trigger at nothing for a second, counting rounds
 		TFunction<void(UWWOWeaponComponent&)> Before; // the gun's state set just before the first pull
+		FName Unmodelled; // a perk the perk list below has no condition for: recorded, so its scenarios don't pass silently
 	};
 
 	struct FShotState
@@ -125,6 +126,7 @@ void FWWORegress::AddGunScenarios(TArray<FWWORegressScenario>& Out, const UWWOLo
 			const bool bSemi = G->GetWeaponData()->IsSemiAuto();
 			if (Tick == 0)
 			{
+				if (!Plan.Unmodelled.IsNone()) R.Record(TEXT("perk_unmodelled"), Plan.Unmodelled.ToString());
 				if (T && Plan.PreDamage > 0.f) Cast<IWWOTargetable>(T)->TakeHit(Plan.PreDamage, false, T->GetActorLocation());
 				if (Plan.bCrouch) R.Hold(EWWOAction::Crouch, true);
 				if (Plan.bSlide) { R.Move(FVector2D(0.f, 1.f)); R.Press(EWWOAction::Sprint); }
@@ -324,7 +326,7 @@ void FWWORegress::AddGunScenarios(TArray<FWWORegressScenario>& Out, const UWWOLo
 			else if (Perk == "executioner") Plan.PreDamage = bMet ? 600.f : 0.f;
 			else if (Perk == "full_burst") Plan.Before = [bMet](UWWOWeaponComponent& G) { G.PerkState.bFullBurst = bMet; };
 			else if (Perk == "fourth_round") { if (!bMet) Plan.Mods.Reset(); } // always on: "not met" is the gun without it
-			else Plan.Before = nullptr; // a perk this list doesn't know: still shot once, both ways alike
+			else Plan.Unmodelled = Perk; // a perk this list doesn't know: shot once, both ways alike, with a marker (golden: none has one)
 			// The sniper misses from the hip (its hip spread): its perks are tried aimed in, unless the
 			// perk is about aiming.
 			if (Mod->Frame == "sniper" && Plan.AdsTicks == 0 && Perk != "breath") Plan.AdsTicks = 40;

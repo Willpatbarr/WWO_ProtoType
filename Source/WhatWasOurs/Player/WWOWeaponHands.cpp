@@ -94,6 +94,7 @@ void UWWOWeaponComponent::BuildHands(USkeletalMesh* Asset)
 	HandsSkeletonPaint = MAX_uint32;
 	HandsRefLocal.Reset();
 	HandsOwner.Reset();
+	HandsThumb.Reset();
 	if (!Asset || !HandsPose || !HandsPose->GetSkeleton()) return;
 	const AWWOCharacter* Player = GetPlayer();
 	bHandsRigid = Player && Player->Body && Player->Body->GetModel() && Player->Body->GetModel()->GetSkeletalMeshAsset() == Asset && Player->Body->bRigidHands;
@@ -101,6 +102,8 @@ void UWWOWeaponComponent::BuildHands(USkeletalMesh* Asset)
 	const FReferenceSkeleton& ClipRef = HandsPose->GetSkeleton()->GetReferenceSkeleton();
 	HandsRefLocal = Ref.GetRefBonePose();
 	HandsOwner.Init(-1, Ref.GetNum());
+	HandsThumb.Init(false, Ref.GetNum());
+	for (int32 B = 0; B < Ref.GetNum(); ++B) HandsThumb[B] = Ref.GetBoneName(B).ToString().StartsWith(TEXT("thumb"));
 	const FTransform ClipHandR = ClipBone(HandsPose, "hand_r", 0.f) * ClipToCamera;
 	HandsClipGun = ClipRifle * ClipHandR;
 	for (int32 Side = 0; Side < 2; ++Side)
@@ -411,8 +414,7 @@ void UWWOWeaponComponent::UpdateHands()
 		else if (HandsOwner[B] >= 0)
 		{
 			CS[B] = HandsRefLocal[B] * CS[Ref.GetParentIndex(B)];
-			const bool bThumb = Ref.GetBoneName(B).ToString().StartsWith(TEXT("thumb"));
-			CS[B].SetRotation((bThumb ? ThumbCurl : Curl)[HandsOwner[B]] * CS[B].GetRotation());
+			CS[B].SetRotation((HandsThumb[B] ? ThumbCurl : Curl)[HandsOwner[B]] * CS[B].GetRotation());
 		}
 		HandsMesh->SetBoneTransformByName(Ref.GetBoneName(B), CS[B], EBoneSpaces::ComponentSpace);
 	}

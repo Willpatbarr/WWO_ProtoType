@@ -9,6 +9,8 @@
 #include "Player/WWOAutoTest.h"
 #include "Player/WWOPlayerController.h"
 #include "Player/WWOTestRun.h"
+#include "Player/WWOTestTally.h"
+#include "World/WWOTarget.h"
 #include "WWOSwitches.h"
 #include "Player/WWOCharacter.h"
 #include "Player/WWOWeaponComponent.h"
@@ -95,6 +97,9 @@ bool FWWOAutoTest::UpdateAutoModTest(AWWOCharacter* P, float DeltaTime)
 			AutoModBase = { B->Damage, B->FireRate, B->MagazineSize, B->FireRange, B->RecoilUp, B->RecoilSide, B->Zoom, B->Sway, B->AdsMoveSpeed };
 			AutoModBaseReload = P->M("reload_time", B->ReloadTime);
 			AutoModBaseSwap = P->M("swap_time", Gun->SwapTime);
+			// A full magazine stays full at its new size when the mods change (a part-used one keeps its
+			// rounds): start full, whatever an earlier test fired.
+			Gun->Ammo = Gun->MagazineSize();
 			for (const FName& Id : Plain)
 			{
 				UWWOModData* Mod = ModById(L, Id);
@@ -112,7 +117,7 @@ bool FWWOAutoTest::UpdateAutoModTest(AWWOCharacter* P, float DeltaTime)
 			Check(Near(W->Damage, B[0] * 1.2f), FString::Printf(TEXT("damage %.2f -> %.2f (+20%%)"), B[0], W->Damage));
 			Check(Near(W->FireRate, B[1] * 0.85f), FString::Printf(TEXT("fire rate %.1f -> %.1f (-15%%)"), B[1], W->FireRate));
 			Check(Near(W->MagazineSize, FMath::RoundToFloat(B[2] * 1.4f)), FString::Printf(TEXT("magazine %.0f -> %.0f (+40%%)"), B[2], W->MagazineSize));
-			Check(Gun->Ammo == Gun->MagazineSize(), FString::Printf(TEXT("magazine refilled to %d"), Gun->Ammo));
+			Check(Gun->Ammo == Gun->MagazineSize(), FString::Printf(TEXT("a full magazine stays full at the new size (%d of %d)"), Gun->Ammo, Gun->MagazineSize()));
 			Check(Near(W->FireRange, B[3] * 1.25f), FString::Printf(TEXT("range %.1f -> %.1f (+25%%)"), B[3], W->FireRange));
 			Check(Near(W->RecoilUp, B[4] * 0.75f), FString::Printf(TEXT("vertical recoil %.3f -> %.3f (-25%%)"), B[4], W->RecoilUp));
 			Check(Near(W->RecoilSide, B[5] * 1.15f), FString::Printf(TEXT("side recoil %.3f -> %.3f (+15%%)"), B[5], W->RecoilSide));
@@ -154,15 +159,27 @@ bool FWWOAutoTest::UpdateAutoModTest(AWWOCharacter* P, float DeltaTime)
 		break;
 	case 3:
 	{
-		// Fire the perk set at the nearest target for a few seconds.
-		AActor* Best = nullptr;
-		float BestD = 1e9f;
-		for (AActor* A : UWWOWorldSubsystem::Get(PC)->LivingTargets())
+		// Fire the perk set at the nearest target for a few seconds: a training dummy if there is one (it
+		// stays where the player was placed to see it), held until it dies (in the full run the waves'
+		// enemies walk about, and the nearest of the moment can be behind cover).
+		AActor* Best = AutoModTarget.Get();
+		const IWWOTargetable* Held = Cast<IWWOTargetable>(Best);
+		if (!Held || Held->IsDead())
 		{
-			const float D = FVector::Dist(A->GetActorLocation(), P->GetActorLocation());
-			if (D < BestD && Cast<IWWOTargetable>(A)->FeetLocation().Z < 100.f) { BestD = D; Best = A; }
+			Best = nullptr;
+			float BestD = 1e9f;
+			for (AActor* A : UWWOWorldSubsystem::Get(PC)->LivingTargets())
+			{
+				const float D = FVector::Dist(A->GetActorLocation(), P->GetActorLocation()) + (Cast<AWWOTarget>(A) ? 0.f : 1e6f);
+				if (D < BestD && Cast<IWWOTargetable>(A)->FeetLocation().Z < 100.f) { BestD = D; Best = A; }
+			}
+			AutoModTarget = Best;
 		}
-		if (AutoModClock < DeltaTime * 1.5f && Best) PlaceForAutoTest(P, Best, 10.f, 0.f);
+		if (AutoModClock < DeltaTime * 1.5f)
+		{
+			AutoModMarked = FWWOTestTally::Get().HitsMarked;
+			if (Best) PlaceForAutoTest(P, Best, 10.f, 0.f);
+		}
 		if (Best)
 		{
 			const FVector Dir = Cast<IWWOTargetable>(Best)->GetAimParts().Last().Position - P->EyeLocation();
@@ -181,6 +198,9 @@ bool FWWOAutoTest::UpdateAutoModTest(AWWOCharacter* P, float DeltaTime)
 			UE_LOG(LogWWO, Display, TEXT("AutoTest mods: perk HUD after firing '%s', ammo %d / %d"), *Gun->PerkStatus(), Gun->Ammo, Gun->MagazineSize());
 			if (bCannon) Check(Gun->Ammo < Gun->MagazineSize() && !Gun->PerkStatus().Contains(TEXT("Overpressure")), TEXT("hand cannon fired and used up Overpressure"));
 			else Check(!Gun->PerkStatus().IsEmpty(), TEXT("perk status shows on the HUD"));
+			// (Focus and Static always have status text: the perk set must also have hit something.)
+			Check(FWWOTestTally::Get().HitsMarked > AutoModMarked, FString::Printf(TEXT("the perk set hit its target %s (%d hits marked)"), *GetNameSafe(Best), FWWOTestTally::Get().HitsMarked - AutoModMarked));
+			AutoModTarget = nullptr;
 			if (!PC->CharacterMenu->IsOpen()) PC->ToggleCharacterMenu();
 			PC->CharacterMenu->AutoTestShow(TEXT("Weapons"), bCannon ? TEXT("mod_magazine:final_round_mag") : FString());
 			Step(bCannon ? 23 : 4);

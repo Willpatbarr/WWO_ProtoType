@@ -309,6 +309,7 @@ private:
 	float HandsCurl[2] = { 0.f, 0.f }; // how far each hand's fingers are closed past the model's own resting curl (0 to 1)
 	TArray<FTransform> HandsRefLocal;
 	TArray<int32> HandsOwner; // per bone: 0 / 1 = hangs off that arm's hand, -1 = hidden, -2 = an arm bone
+	TArray<bool> HandsThumb;  // per bone: a thumb joint (its name starts "thumb"), worked out once in BuildHands
 	FTransform HandsClipGun; // the pose clip's rifle, camera space
 	bool bHandsRigid = false;
 	FVector HandsGrip, HandsFore, HandsMag; // this gun's grip, the underside of its fore-end and its magazine, gun space (cm)

@@ -57,6 +57,7 @@ public:
 	FWWOAutoTest(AWWOPlayerController& Controller, const FWWOAutoTestModes& Modes);
 
 	void Tick(float DeltaTime); // real seconds: the one update for the mode the switches picked
+	double TimeLimit() const;   // real seconds before the run counts as stuck (WWOTest::Deadline)
 
 	// The actors a test spawned and holds (as the controller's UPROPERTYs did).
 	virtual void AddReferencedObjects(FReferenceCollector& Collector) override;
@@ -83,6 +84,8 @@ private:
 	int32 AutoModConfig = INDEX_NONE;
 	TArray<float> AutoModBase;
 	float AutoModBaseReload = 0.f, AutoModBaseSwap = 0.f;
+	int32 AutoModMarked = 0; // hits marked when the perk set started firing
+	TWeakObjectPtr<AActor> AutoModTarget; // what the perk set fires at
 	bool UpdateAutoModTest(class AWWOCharacter* P, float DeltaTime);
 	// -WWOAutoTestTitle / -WWOAutoTestTitleJoin (WWOAutoTestTitle.cpp): the launch screen's
 	// flow, across the map loads it causes.
@@ -126,11 +129,12 @@ private:
 	TWeakObjectPtr<AActor> AutoNetGrenadeTarget; // joiner: the dummy it threw at
 	float AutoNetGrenadeHealth = 0.f; // joiner: the most of the host's revive bar it saw
 	float AutoNetShootHealth = 0.f;
+	int32 AutoNetForgeApplied = 0, AutoNetForgeRejected = 0; // host: its hit tallies just before the forged shots arrive
 	int32 AutoNetShotPulls = 0; // joiner: OnDamaged fired from the host's replicated health
 	bool bAutoNetBound = false;
 	// -WWOAutoTestPvP (WWOAutoTestPvP.cpp): team deathmatch, host (-WWOHostPvP) and joiner.
 	float AutoPvPHostHealth = 0.f;
-	int32 AutoPvPRejected = 0;
+	int32 AutoPvPRejected = 0, AutoPvPTaken = 0;
 	void UpdateAutoPvPTest(float DeltaTime);
 	float StressClock = 0.f, StressFrames = 0.f, StressWorst = 0.f, StressNext = 5.f;
 	int32 StressCorrections = 0;

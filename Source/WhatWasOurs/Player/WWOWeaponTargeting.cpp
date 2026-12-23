@@ -132,16 +132,26 @@ void UWWOWeaponComponent::UpdateMarks(APlayerController* PC)
 	const double MarkNow = Pl->GetWorld()->GetTimeSeconds();
 	// The range widens as you aim in (eased with the aim, so it doesn't jump).
 	const float MarkRange = Pl->HealthBarRadius * FMath::Lerp(1.f, FMath::Max(Pl->HealthBarAdsScale, 1.f), AdsAmount);
-	auto Track = [&](const AActor* Actor, const IWWOTargetable* Target, bool& bInSight) -> bool
+	// bNeedSight: the caller wants bInSight whatever the mark (teammates, for MatesInSight). Otherwise the
+	// sight line, the dearest test, is traced only when it can still decide the mark: for a target already
+	// marked, or with the aim in, once it is on screen and in range of the reticle.
+	auto Track = [&](const AActor* Actor, const IWWOTargetable* Target, bool bNeedSight, bool& bInSight) -> bool
 	{
-		const FVector Middle = Target->FeetLocation() + FVector(0, 0, Target->GetBodyHeight() * 0.5f);
-		FVector2D At;
-		FHitResult Hit;
-		bInSight = Actor == Under || !CastRayTo(Middle, Hit) || Hit.GetActor() == Actor;
-		const bool bInRange = Actor == Under
-			|| (MarkRange > 0.f && bInSight && ToScreen(Middle, At) && FVector2D::Distance(At, AimAt) <= MarkRange);
+		const bool bUnder = Actor == Under;
 		const double* Since = Marked.Find(Actor);
-		if (Since ? bInRange : (Actor == Under || (bAimedIn && bInRange)))
+		bInSight = false;
+		if (!bNeedSight && !bUnder && !Since && !bAimedIn) return false; // can't be marked this frame
+		const FVector Middle = Target->FeetLocation() + FVector(0, 0, Target->GetBodyHeight() * 0.5f);
+		auto InSight = [&]()
+		{
+			FHitResult Hit;
+			return bUnder || !CastRayTo(Middle, Hit) || Hit.GetActor() == Actor;
+		};
+		if (bNeedSight) bInSight = InSight();
+		FVector2D At;
+		const bool bInRange = bUnder
+			|| (MarkRange > 0.f && (bNeedSight ? bInSight : true) && ToScreen(Middle, At) && FVector2D::Distance(At, AimAt) <= MarkRange && (bNeedSight || (bInSight = InSight())));
+		if (Since ? bInRange : (bUnder || (bAimedIn && bInRange)))
 		{
 			StillMarked.Add(Actor, Since ? *Since : MarkNow);
 			return true;
@@ -152,7 +162,7 @@ void UWWOWeaponComponent::UpdateMarks(APlayerController* PC)
 	{
 		const IWWOTargetable* Target = Cast<IWWOTargetable>(Actor);
 		bool bInSight = false;
-		if (Target && !Target->IsDead()) Track(Actor, Target, bInSight);
+		if (Target && !Target->IsDead()) Track(Actor, Target, false, bInSight);
 	}
 	if (UWWOWorldSubsystem::IsPvP(Pl))
 	{
@@ -160,7 +170,7 @@ void UWWOWeaponComponent::UpdateMarks(APlayerController* PC)
 		{
 			if (Mate == Pl || Mate->Health->bDead || UWWOWorldSubsystem::CanHurt(Pl, Mate)) continue;
 			bool bInSight = false;
-			Track(Mate, Mate, bInSight);
+			Track(Mate, Mate, true, bInSight);
 			if (bInSight) MatesInSight.Add(Mate);
 		}
 	}

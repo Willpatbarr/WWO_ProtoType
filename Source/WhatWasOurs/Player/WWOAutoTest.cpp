@@ -104,7 +104,17 @@ TSharedPtr<FWWOAutoTest> FWWOAutoTest::MakeIfAsked(AWWOPlayerController& Control
 		WWOTest::GuardLoadout(); // and the saved loadout comes back as it was when the run closes
 	}
 	const FWWOAutoTestModes Modes = FWWOAutoTestModes::Read(Controller);
-	if (!Modes.Any()) return nullptr; // no test asked for: no driver
+	if (!Modes.Any())
+	{
+		// A -WWOAutoTest... switch that names no test (a typo) would start the guard and the FAIL
+		// count and then just play the game, with nothing to end it.
+		if (WWOSwitches::HasAutoTestSwitch())
+		{
+			UE_LOG(LogWWO, Warning, TEXT("AutoTest: FAIL unknown test switch (no -WWOAutoTest... switch on the command line names a test)"));
+			WWOTest::Exit();
+		}
+		return nullptr; // no test asked for: no driver
+	}
 	return MakeShared<FWWOAutoTest>(Controller, Modes);
 }
 
@@ -132,6 +142,7 @@ void FWWOAutoTest::Tick(float DeltaTime)
 		Regress->Tick(); // counts ticks, not DeltaTime
 		return;
 	}
+	WWOTest::Deadline(TimeLimit());
 	if (bPerfTest)
 	{
 		if (AWWOCharacter* P = PC->GetWWOCharacter()) UpdatePerfTest(P, DeltaTime);
@@ -148,6 +159,23 @@ void FWWOAutoTest::Tick(float DeltaTime)
 	else if (bJoinerStress) LogJoinerStress(DeltaTime);
 	else if (bAutoTestNet) UpdateAutoNetTest(DeltaTime);
 	else if (bAutoTest) UpdateAutoTest(DeltaTime);
+}
+
+double FWWOAutoTest::TimeLimit() const
+{
+	// Real seconds a run may take before it counts as stuck: about four times the longest normal run
+	// of its kind. The perf test, the joiner's stress log and the FootRace bot match time themselves.
+	static const double Asked = []
+	{
+		float S = 0.f;
+		return WWOSwitches::Value(TEXT("WWOTestLimit="), S) ? double(S) : -1.0;
+	}();
+	if (Asked >= 0.0) return Asked;
+	if (bPerfTest || bJoinerStress || bAutoTestFootRaceBots) return 0.0;
+	const bool bFullRun = bAutoTest && !bAutoTestMenusOnly && !bAutoTestBodyOnly && !bAutoTestGraftsOnly && !bAutoTestMapsOnly && !bAutoTestModsOnly
+		&& !bAutoTestTitle && !bAutoTestTabs && !bAutoTestHover && !bAutoTestTester && !bAutoTestFootRace && !bAutoTestSurfaces && !bAutoTestLobby
+		&& !bAutoTestPvP && !bAutoTestNet;
+	return bFullRun ? 1200.0 : 600.0;
 }
 
 void FWWOAutoTest::Shot(const TCHAR* Name)
@@ -605,6 +633,9 @@ bool FWWOAutoTest::UpdateAutoGrenadeTest(AWWOCharacter* P, float DeltaTime)
 		ShotNamed(TEXT("after"));
 		UE_LOG(LogWWO, Display, TEXT("AutoTest grenade: %s went off %.2f s after the throw%s; target health %.0f -> %.0f; charge now %.2f"), *Id, AutoGoneAt,
 			bTimedOut ? TEXT(" (TIMED OUT)") : TEXT(""), AutoTargetHealth, Target->GetHealth(), P->Grenades->Charge);
+		// (A tripmine waits for an enemy to cross it, which a standing Soldier may never do: lying armed counts.)
+		if (G->Kind == EWWOGrenadeKind::Tripmine) WWOTest::Check(TEXT("grenade"), AutoGoneAt >= 0.f || bOut, FString::Printf(TEXT("%s went off or lies armed (thrown %d, out now %d)"), *Id, bAutoGrenadeOut, bOut));
+		else WWOTest::Check(TEXT("grenade"), AutoGoneAt >= 0.f, FString::Printf(TEXT("%s went off (thrown %d)"), *Id, bAutoGrenadeOut));
 		for (TActorIterator<AWWOGrenade> It(PC->GetWorld()); It; ++It) if (It->Spec.Data == G) It->Destroy(); // (a timed-out one)
 		AutoGrenadeIndex++;
 		AutoPhase = -1.f;
@@ -657,7 +688,7 @@ bool FWWOAutoTest::UpdateAutoMeleeTest(AWWOCharacter* P, float DeltaTime)
 	IWWOTargetable* Target = Cast<IWWOTargetable>(TargetActor);
 	if (!Target)
 	{
-		UE_LOG(LogWWO, Display, TEXT("AutoTest melee: step %d has no target"), AutoMeleeIndex);
+		WWOTest::Check(TEXT("melee"), false, FString::Printf(TEXT("step %d has a target"), AutoMeleeIndex));
 		AutoMeleeIndex++;
 		AutoPhase = -1.f;
 		return false;
@@ -700,7 +731,7 @@ bool FWWOAutoTest::UpdateAutoMeleeTest(AWWOCharacter* P, float DeltaTime)
 	}
 	if ((!P->Weapon->bMeleeing && AutoPhase > 0.2f) || AutoPhase > 3.f)
 	{
-		if (!bAutoMeleeLogged) UE_LOG(LogWWO, Display, TEXT("AutoTest melee: step %d never landed (lunged %d)"), AutoMeleeIndex, bAutoSawLunge);
+		WWOTest::Check(TEXT("melee"), bAutoMeleeLogged, FString::Printf(TEXT("step %d landed (lunged %d)"), AutoMeleeIndex, bAutoSawLunge));
 		AutoMeleeIndex++;
 		AutoPhase = -1.f;
 		bAutoShotPunch = false;

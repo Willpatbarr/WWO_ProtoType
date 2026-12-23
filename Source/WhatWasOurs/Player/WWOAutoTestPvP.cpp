@@ -4,7 +4,8 @@
 // - 2-8 s: the joiner shoots the host's head until it dies: the host's health drops on the host,
 //   the kill is credited to the joiner and its team scores, the host respawns after the delay;
 // - 9-12.5 s: friendly fire: the host puts the joiner on its own team and stands in front of it;
-//   the joiner's shots must not hurt it (the host refuses them);
+//   the joiner's shots must reach the host and not hurt it, and a hit on its teammate that the joiner
+//   forges (its own game leaves teammates out of its shots) must be refused by the host;
 // - 13.5 s on: the joiner goes back; the host kills it (credited) until the kill target ends the
 //   match; the match restarts (still PvP) and both arrive on the fresh map: round 2.
 
@@ -17,6 +18,7 @@
 #include "Player/WWOCharacterMovement.h"
 #include "Player/WWOHealthComponent.h"
 #include "Player/WWOWeaponComponent.h"
+#include "Data/WWOData.h"
 #include "Game/WWOGameMode.h"
 #include "Game/WWOGameState.h"
 #include "Game/WWOPlayerState.h"
@@ -135,6 +137,21 @@ void FWWOAutoTest::UpdateAutoPvPTest(float DeltaTime)
 		const FVector Ahead = Other->GetActorLocation() + Other->GetActorForwardVector() * 4.f * WWO::M;
 		P->TeleportTo(Ahead, P->GetActorRotation());
 		AutoPvPRejected = FWWOTestTally::Get().HitsRejected;
+		AutoPvPTaken = FWWOTestTally::Get().ShotsTaken;
+	}
+	if (!bHost && Crossed(9.7f))
+	{
+		// A hit on its teammate, as a modified game would send it: a plain shot's damage on the host's head.
+		FWWOGunShot Fake;
+		Fake.WeaponId = P->Weapon->GetWeaponData() ? P->Weapon->GetWeaponData()->Id : NAME_None;
+		Fake.Origin = P->EyeLocation();
+		Fake.Hits.Add({ Other, 10.f, false, Other->GetAimParts()[0].Position });
+		P->ServerGunShot(Fake);
+		UE_LOG(LogWWO, Display, TEXT("AutoTest pvp: joiner sent a forged 10-damage hit on its teammate %.1f m away"), FVector::Dist(Other->GetActorLocation(), P->GetActorLocation()) / WWO::M);
+		// Its real shots come next: a full magazine, and the trigger pulls counted afresh (the count from
+		// the first shooting left every pull of this one at or below it, so none of them fired).
+		P->Weapon->Ammo = P->Weapon->MagazineSize();
+		AutoNetShotPulls = 0;
 	}
 	if (bHost && Crossed(9.6f)) AutoPvPHostHealth = P->Health->Health + P->Health->Shield;
 	if (!bHost && T >= 9.8f && T < 12.f) ShootAt(9.8f);
@@ -146,7 +163,12 @@ void FWWOAutoTest::UpdateAutoPvPTest(float DeltaTime)
 			UE_LOG(LogWWO, Display, TEXT("AutoTest pvp: friendly fire: same team %d, host health %.0f -> %.0f, teammate hits refused %d"),
 				MyPS && OtherPS && MyPS->Team == OtherPS->Team, AutoPvPHostHealth, P->Health->Health + P->Health->Shield, FWWOTestTally::Get().HitsRejected - AutoPvPRejected);
 			const bool bSameTeam = MyPS && OtherPS && MyPS->Team == OtherPS->Team;
-			if (!bSameTeam || P->Health->Health + P->Health->Shield < AutoPvPHostHealth - 0.5f) UE_LOG(LogWWO, Warning, TEXT("AutoTest pvp: FAIL a teammate's shots hurt the host"));
+			const int32 Taken = FWWOTestTally::Get().ShotsTaken - AutoPvPTaken, Refused = FWWOTestTally::Get().HitsRejected - AutoPvPRejected;
+			WWOTest::Check(TEXT("pvp"), bSameTeam && P->Health->Health + P->Health->Shield >= AutoPvPHostHealth - 0.5f,
+				FString::Printf(TEXT("a teammate's shots didn't hurt the host (same team %d, health %.0f -> %.0f)"), bSameTeam, AutoPvPHostHealth, P->Health->Health + P->Health->Shield));
+			// (Nothing hurt is no proof unless shots came: the joiner's real ones, and its forged hit refused.)
+			WWOTest::Check(TEXT("pvp"), Taken >= 3, FString::Printf(TEXT("the joiner's shots at its teammate reached the host (%d with the forged one)"), Taken));
+			WWOTest::Check(TEXT("pvp"), Refused >= 1, FString::Printf(TEXT("the host refused the joiner's forged hit on its teammate (hits refused %d)"), Refused));
 		}
 		else
 		{

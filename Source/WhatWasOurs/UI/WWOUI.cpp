@@ -180,7 +180,24 @@ namespace WWOUI
 		return Brush;
 	}
 
+UTexture2D* FindSymbolTexture(FName Kind, FName Id, bool bBadge); // the lookup itself, below
+
 UTexture2D* SymbolTexture(FName Kind, FName Id, bool bBadge)
+{
+	// The HUD asks for its badges every painted frame: a texture found once is remembered (while it is
+	// loaded). One that isn't there is looked for again each time, as before.
+	static TMap<TTuple<FName, FName, bool>, TWeakObjectPtr<UTexture2D>> Found;
+	const TTuple<FName, FName, bool> Key(Kind, Id, bBadge);
+	if (const TWeakObjectPtr<UTexture2D>* Known = Found.Find(Key))
+	{
+		if (UTexture2D* Texture = Known->Get()) return Texture;
+	}
+	UTexture2D* Texture = FindSymbolTexture(Kind, Id, bBadge);
+	if (Texture) Found.Add(Key, Texture);
+	return Texture;
+}
+
+UTexture2D* FindSymbolTexture(FName Kind, FName Id, bool bBadge)
 {
 	// T_<Kind>_<Name>[_Badge]: the id in title case (Tools/import_symbols.py), the floras' as they're written.
 	static const TMap<FName, FString> FloraNames = { { "voltvine", TEXT("VoltVine") }, { "veilspore", TEXT("VeilSpore") }, { "ironbark", TEXT("IronBark") }, { "dawnlotus", TEXT("DawnLotus") } };

@@ -13,6 +13,10 @@ Tools/close_game.sh   # closes a running game (never pkill -f on the project nam
 
 - Result: the run ends with `AutoTest result: PASS` or `AutoTest result: FAIL (n)`; the exit code is 1 on
   failure. Find the failures with `grep "AutoTest.*FAIL" /tmp/run.log`.
+- No run hangs: one still going after its limit (real time; 1200 s for the full run, 600 s for the others,
+  `-WWOTestLimit=<s>` to change it) ends with `AutoTest: FAIL did not finish in N s`. The perf test, the
+  joiner's stress log and the FootRace bot match keep their own limits. A `-WWOAutoTest...` switch that
+  names no test (a typo) ends at once with `AutoTest: FAIL unknown test switch`.
 - Your saved loadout is safe: a test run copies `Saved/SaveGames/Loadout.sav` aside as it starts and puts
   the same bytes back as the game closes (a `TestRun: saved loadout put back ...` line says when it had
   to). A run that is killed leaves `Loadout.autotest-backup` beside it; the next test run puts that back.
@@ -56,6 +60,9 @@ Tools/regress.sh render             # the small window, every scenario
   `FAIL (n)`; exit code 1 on failure. With both modes the script also fails if the two modes disagree on a
   scenario that should give the same numbers in both (`Regress MODES DIFF ...`). Results:
   `Saved/Regress/results.json` (and `results-<mode>.json`), sorted, one value per line.
+- The script never builds, and refuses (exit 2, "build first") when any `.cpp`, `.h` or `.cs` under
+  `Source/` is newer than the game module, so a forgotten build can't pass on old code. A git checkout
+  touches files too: build after one. `REGRESS_STALE_OK=1` runs anyway.
 - A golden file that is not valid JSON is a FAIL (`Regress DIFF golden: ... is not valid JSON`) and is never
   rewritten, not even by an update. Every run first checks that the results text reads back exactly
   (values may hold quotes, apostrophes, backslashes, newlines: `Regress: results text round-trip ok`).

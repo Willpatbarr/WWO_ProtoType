@@ -58,6 +58,10 @@ namespace
 	constexpr float UltAt = 50.2f, UltReport = 51.7f; // the joiner casts its ult once it has stopped
 	constexpr float ReviveDownAt = 32.f, ReviveReport = 46.f; // the host goes down; the joiner runs over and revives it
 	constexpr float ShootFrom = 22.f, ShootTo = 25.f; // both shoot their nearest dummy (the host checks the joiner's hits)
+	// The joiner's two forged shots go on their own, well after its last real one: the host counts what it
+	// applied and refused between ForgeCountFrom and ForgeCount (its clock), and only the forged ones arrive
+	// then, whatever the clocks' gap (up to a second).
+	constexpr float ForgeShotAt = 26.5f, ForgeCountFrom = 26.f, ForgeCount = 27.8f;
 	constexpr float MeleeFrom = 25.5f;                // the joiner walks up to the nearest dummy and punches it
 	const float MeleePunches[] = { 28.f, 29.f, 30.f };
 	constexpr float MeleeForge = 28.5f, MeleeReport = 31.1f; // forged between the first punches, while the dummy still stands
@@ -229,23 +233,50 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 	{
 		PC->Held[(int32)EWWOAction::Fire] = false;
 		PC->Held[(int32)EWWOAction::Aim] = false;
-		// A forged shot the host must refuse: far more damage than the gun can do.
-		// (If the real shots already killed the dummy, any other one does.)
-		if (!bHost && !AutoNetShootTarget.IsValid()) { if (TActorIterator<AWWOTarget> It(World); It) AutoNetShootTarget = *It; }
-		if (!bHost && AutoNetShootTarget.IsValid())
+	}
+	// A forged shot the host must refuse: far more damage than the gun can do, on a living dummy in clear
+	// sight (its head), so nothing but the damage is wrong with it; then one claiming a mod that doesn't
+	// fit this gun.
+	if (!bHost && Crossed(ForgeShotAt))
+	{
+		AWWOTarget* Forged = nullptr;
+		float BestD = 1e9f;
+		for (AWWOTarget* D : Dummies)
+		{
+			if (D->IsDead()) continue;
+			FHitResult Sight;
+			FCollisionQueryParams SightParams(SCENE_QUERY_STAT(WWOAutoTestNet), false, P);
+			SightParams.AddIgnoredActor(D);
+			const bool bClear = !World->LineTraceSingleByChannel(Sight, P->EyeLocation(), D->GetAimParts()[0].Position, ECC_Visibility, SightParams);
+			const float Dist = FVector::Dist(D->GetActorLocation(), P->GetActorLocation()) + (bClear ? 0.f : 1e6f); // in sight first
+			if (Dist < BestD) { BestD = Dist; Forged = D; }
+		}
+		if (Forged)
 		{
 			FWWOGunShot Fake;
 			Fake.WeaponId = P->Weapon->GetWeaponData() ? P->Weapon->GetWeaponData()->Id : NAME_None;
 			Fake.Origin = P->EyeLocation();
-			Fake.Hits.Add({ AutoNetShootTarget.Get(), 99999.f, true, AutoNetShootTarget->GetActorLocation() });
+			Fake.Hits.Add({ Forged, 99999.f, true, Forged->GetAimParts()[0].Position });
 			P->ServerGunShot(Fake);
-			// And one claiming a mod that doesn't fit this gun.
 			Fake.Hits[0].Damage = 10.f;
 			Fake.Mods = { "no_such_mod" };
 			P->ServerGunShot(Fake);
-			UE_LOG(LogWWO, Display, TEXT("AutoTest net: joiner sent a forged 99999-damage hit and a shot with a made-up mod (the host should reject both); mods on its gun %d"),
-				UWWOLoadoutSubsystem::Get(PC) ? UWWOLoadoutSubsystem::Get(PC)->ModPercent("damage") != 0.f : -1);
 		}
+		UE_LOG(LogWWO, Display, TEXT("AutoTest net: joiner sent a forged 99999-damage hit on %s (in sight %d) and a shot with a made-up mod (the host should reject both); mods on its gun %d"),
+			*GetNameSafe(Forged), Forged && BestD < 1e6f, UWWOLoadoutSubsystem::Get(PC) ? UWWOLoadoutSubsystem::Get(PC)->ModPercent("damage") != 0.f : -1);
+		WWOTest::Check(TEXT("net"), Forged != nullptr, TEXT("a living dummy to send the forged shots at"));
+	}
+	if (bHost && Crossed(ForgeCountFrom))
+	{
+		AutoNetForgeApplied = FWWOTestTally::Get().HitsApplied;
+		AutoNetForgeRejected = FWWOTestTally::Get().HitsRejected;
+	}
+	if (bHost && Crossed(ForgeCount))
+	{
+		// Only the two forged shots arrive in this window: neither may land.
+		const int32 Applied = FWWOTestTally::Get().HitsApplied - AutoNetForgeApplied, Rejected = FWWOTestTally::Get().HitsRejected - AutoNetForgeRejected;
+		WWOTest::Check(TEXT("net"), Applied == 0 && Rejected >= 2,
+			FString::Printf(TEXT("the host refused both forged shots (applied %d, rejected %d of them)"), Applied, Rejected));
 	}
 	if (Crossed(ShootTo + 0.6f + (bHost ? JoinerLag : 0.f)))
 	{
@@ -254,8 +285,6 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 		{
 			UE_LOG(LogWWO, Display, TEXT("AutoTest net: host fired %d times at %s; joiner shots taken %d, hits applied %d, rejected %d"), AutoNetShotPulls,
 				*GetNameSafe(Dummy), FWWOTestTally::Get().ShotsTaken, FWWOTestTally::Get().HitsApplied, FWWOTestTally::Get().HitsRejected);
-			// The forged 99999 hit and the made-up mod are two shots the host must have turned down.
-			if (FWWOTestTally::Get().HitsRejected < 2) UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL the host rejected %d forged shots, not both"), FWWOTestTally::Get().HitsRejected);
 		}
 		else
 		{
@@ -356,6 +385,15 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 				}
 				if (Seen > BestSeen || (Seen == BestSeen && Seen > 0 && Dist < BestD)) { BestSeen = Seen; BestD = Dist; Dummy = D; }
 			}
+			if (!Dummy) // none in sight from here: the nearest living one (its punches still reach the host, to be judged)
+			{
+				for (AWWOTarget* D : Dummies)
+				{
+					const float Dist = FVector::Dist(D->GetActorLocation(), P->GetActorLocation());
+					if (!D->IsDead() && Dist < BestD) { BestD = Dist; Dummy = D; }
+				}
+			}
+			if (!Dummy) UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL no living dummy to punch"));
 			AutoNetMeleeTarget = Dummy;
 			AutoNetMeleeHealth = Dummy ? Dummy->GetHealth() : 0.f;
 			UE_LOG(LogWWO, Display, TEXT("AutoTest net: punching %s %.1f m away (health %.0f)"), *GetNameSafe(Dummy), BestD / WWO::M, AutoNetMeleeHealth);
@@ -385,9 +423,9 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 		{
 			UE_LOG(LogWWO, Display, TEXT("AutoTest net: host saw %d joiner swings; melee hits applied %d, rejected %d; kills credited to the joiner %d"),
 				FWWOTestTally::Get().MeleeSwings, FWWOTestTally::Get().MeleeApplied, FWWOTestTally::Get().MeleeRejected, FWWOTestTally::Get().KillsCredited);
-			// Of the three punches sent at once (one forged), at most one may land.
-			// (No punches arrived at all: the joiner found no dummy left to punch, so the step didn't run.)
-			if (FWWOTestTally::Get().MeleeApplied + FWWOTestTally::Get().MeleeRejected == 0) { UE_LOG(LogWWO, Display, TEXT("AutoTest net: melee step skipped (no punches arrived)")); }
+			// Of the three punches sent at once (one forged), at most one may land. None arriving at all means
+			// the punches never reached the host (the joiner always has a dummy, or fails on its side).
+			if (FWWOTestTally::Get().MeleeApplied + FWWOTestTally::Get().MeleeRejected == 0) { UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL no punches arrived from the joiner")); }
 			else if (FWWOTestTally::Get().MeleeRejected < 2) UE_LOG(LogWWO, Warning, TEXT("AutoTest net: FAIL the host took more than one of three punches sent at once (rejected %d)"), FWWOTestTally::Get().MeleeRejected);
 		}
 		else

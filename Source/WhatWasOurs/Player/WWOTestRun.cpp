@@ -14,6 +14,7 @@ namespace
 {
 	std::atomic<int32> GFailures{ 0 };
 	bool GExitFailed = false; // leave with exit code 1 (set by Exit)
+	double GRunStart = -1.0;  // FPlatformTime::Seconds() at the first Watch()
 
 	// The loadout guard (see GuardLoadout in the header).
 	bool GLoadoutGuarded = false, GLoadoutExisted = false;
@@ -80,12 +81,25 @@ namespace
 void WWOTest::Watch()
 {
 	static FFailCounter* Counter = nullptr;
+	if (GRunStart < 0.0) GRunStart = FPlatformTime::Seconds();
 	if (Counter || !GLog) return;
 	Counter = new FFailCounter; // lives as long as the log does
 	GLog->AddOutputDevice(Counter);
 }
 
 int32 WWOTest::Failures() { return GFailures.load(); }
+
+void WWOTest::Deadline(double LimitSeconds)
+{
+	if (LimitSeconds <= 0.0 || GRunStart < 0.0) return;
+	const double Ran = FPlatformTime::Seconds() - GRunStart;
+	if (Ran <= LimitSeconds) return;
+	static bool bTold = false;
+	if (bTold) return;
+	bTold = true;
+	UE_LOG(LogWWO, Warning, TEXT("AutoTest: FAIL did not finish in %.0f s (-WWOTestLimit=<s> changes the limit)"), LimitSeconds);
+	Exit();
+}
 
 void WWOTest::Exit()
 {
