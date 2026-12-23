@@ -633,6 +633,9 @@ bool FWWOAutoTest::UpdateAutoGrenadeTest(AWWOCharacter* P, float DeltaTime)
 		ShotNamed(TEXT("after"));
 		UE_LOG(LogWWO, Display, TEXT("AutoTest grenade: %s went off %.2f s after the throw%s; target health %.0f -> %.0f; charge now %.2f"), *Id, AutoGoneAt,
 			bTimedOut ? TEXT(" (TIMED OUT)") : TEXT(""), AutoTargetHealth, Target->GetHealth(), P->Grenades->Charge);
+		// (A tripmine waits for an enemy to cross it, which a standing Soldier may never do: lying armed counts.)
+		if (G->Kind == EWWOGrenadeKind::Tripmine) WWOTest::Check(TEXT("grenade"), AutoGoneAt >= 0.f || bOut, FString::Printf(TEXT("%s went off or lies armed (thrown %d, out now %d)"), *Id, bAutoGrenadeOut, bOut));
+		else WWOTest::Check(TEXT("grenade"), AutoGoneAt >= 0.f, FString::Printf(TEXT("%s went off (thrown %d)"), *Id, bAutoGrenadeOut));
 		for (TActorIterator<AWWOGrenade> It(PC->GetWorld()); It; ++It) if (It->Spec.Data == G) It->Destroy(); // (a timed-out one)
 		AutoGrenadeIndex++;
 		AutoPhase = -1.f;
@@ -685,7 +688,7 @@ bool FWWOAutoTest::UpdateAutoMeleeTest(AWWOCharacter* P, float DeltaTime)
 	IWWOTargetable* Target = Cast<IWWOTargetable>(TargetActor);
 	if (!Target)
 	{
-		UE_LOG(LogWWO, Display, TEXT("AutoTest melee: step %d has no target"), AutoMeleeIndex);
+		WWOTest::Check(TEXT("melee"), false, FString::Printf(TEXT("step %d has a target"), AutoMeleeIndex));
 		AutoMeleeIndex++;
 		AutoPhase = -1.f;
 		return false;
@@ -728,7 +731,7 @@ bool FWWOAutoTest::UpdateAutoMeleeTest(AWWOCharacter* P, float DeltaTime)
 	}
 	if ((!P->Weapon->bMeleeing && AutoPhase > 0.2f) || AutoPhase > 3.f)
 	{
-		if (!bAutoMeleeLogged) UE_LOG(LogWWO, Display, TEXT("AutoTest melee: step %d never landed (lunged %d)"), AutoMeleeIndex, bAutoSawLunge);
+		WWOTest::Check(TEXT("melee"), bAutoMeleeLogged, FString::Printf(TEXT("step %d landed (lunged %d)"), AutoMeleeIndex, bAutoSawLunge));
 		AutoMeleeIndex++;
 		AutoPhase = -1.f;
 		bAutoShotPunch = false;

@@ -132,7 +132,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 		AutoHealths.Reset();
 		for (AActor* A : WS->LivingTargets()) AutoHealths.Add(A, Vitals(A));
 	};
-	auto Report = [&](const TCHAR* What)
+	auto Report = [&](const TCHAR* What) -> int32
 	{
 		FString Hits;
 		int32 Count = 0;
@@ -146,7 +146,10 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			Hits += FString::Printf(TEXT(" %s -%.0f%s;"), *Pair.Key->GetName(), Lost, T->IsDead() ? TEXT(" (killed)") : TEXT(""));
 		}
 		UE_LOG(LogWWO, Display, TEXT("AutoTest ability: %s hurt %d:%s"), What, Count, *Hits);
+		return Count;
 	};
+	// Something in front of it that it must have hurt.
+	auto MustHurt = [&](const TCHAR* What) { WWOTest::Check(TEXT("ability"), Report(What) >= 1, FString::Printf(TEXT("%s hurt something"), What)); };
 	auto AimAt = [&](const FVector& Point)
 	{
 		const FVector Dir = (Point - P->EyeLocation()).GetSafeNormal();
@@ -246,6 +249,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			Snapshot();
 			const bool bOk = U->ActivateUlt();
 			UE_LOG(LogWWO, Display, TEXT("AutoTest ult: %s activated %d, charge now %.2f"), *Id.ToString(), bOk, U->Charge);
+			WWOTest::Check(TEXT("ult"), bOk && U->bActive, FString::Printf(TEXT("%s's ult started (activated %d, active %d)"), *Id.ToString(), bOk, U->bActive));
 		}
 		if (AutoAbilityPhase > 0.1f && !U->bActive && !bAutoAbilityFlag)
 		{
@@ -258,7 +262,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 			else if (Cross(0.42f)) { LogView(TEXT("casting")); ShotNamed(TEXT("24_ult"), TEXT("b_cast")); }
 			else if (Cross(0.6f)) { LogView(TEXT("blast")); ShotNamed(TEXT("24_ult"), TEXT("c_blast")); }
 			else if (Cross(1.1f)) { LogView(TEXT("gliding back")); ShotNamed(TEXT("24_ult"), TEXT("d_back")); }
-			else if (Cross(1.8f)) { Report(TEXT("ult blast")); Finish(); }
+			else if (Cross(1.8f)) { MustHurt(TEXT("ult blast")); Finish(); }
 			return false;
 		}
 		const bool bVeil = UltFlora->Ult == EWWOUltKind::Veil;
@@ -336,7 +340,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 					AWWOSporeFog::SpawnFog(PC->GetWorld(), E->FeetLocation() + FVector(0, 0, 80.f), 4.f, 6.f);
 					UE_LOG(LogWWO, Display, TEXT("AutoTest ability: spore fog (4 m, 6 s) on %s; fog dps %.0f"), *E->GetName(), A->FogDps);
 				}
-				else UE_LOG(LogWWO, Display, TEXT("AutoTest ability: spore fog damage has no enemy"));
+				else WWOTest::Check(TEXT("ability"), false, TEXT("spore fog damage has an enemy to fog"));
 			}
 			if (Id == "shield_share")
 			{
@@ -353,7 +357,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 					Spec.BlastRadius = 2.f;
 					AWWOGrenade::ExplodeAt(PC->GetWorld(), Spec, Mate->GetActorLocation(), P);
 				}
-				else UE_LOG(LogWWO, Display, TEXT("AutoTest ability: shield share has no teammate"));
+				else WWOTest::Check(TEXT("ability"), false, TEXT("shield share has a teammate"));
 			}
 		}
 		if (Cross(0.4f) && Id == "shield_share")
@@ -398,7 +402,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 		}
 		if (Cross(1.2f))
 		{
-			Report(bThorn ? TEXT("thornfist punch") : TEXT("melee guard punch"));
+			MustHurt(bThorn ? TEXT("thornfist punch") : TEXT("melee guard punch"));
 			UE_LOG(LogWWO, Display, TEXT("AutoTest ability: %s after the punch: charge %.3f, effect on %d, incoming melee x%.2f"), *Id.ToString(), Abilities->Charge(A),
 				Abilities->IsEffectActive(A), Abilities->IncomingMeleeMultiplier());
 			if (!bThorn)
@@ -430,7 +434,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 	{
 		if (!Target)
 		{
-			UE_LOG(LogWWO, Display, TEXT("AutoTest ability: static charge has no enemy"));
+			WWOTest::Check(TEXT("ability"), false, TEXT("static charge has an enemy"));
 			Finish();
 			return false;
 		}
@@ -474,7 +478,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 		}
 		if (Cross(2.2f))
 		{
-			Report(TEXT("static charge chain"));
+			MustHurt(TEXT("static charge chain"));
 			UE_LOG(LogWWO, Display, TEXT("AutoTest ability: static charge after: armed %d, charge %.2f; discharge sound played %d"), Abilities->IsEffectActive(A), Abilities->Charge(A),
 				UWWOSound::Played.FindRef("static_discharge"));
 			Finish();
@@ -561,7 +565,7 @@ bool FWWOAutoTest::UpdateAutoAbilityTest(AWWOCharacter* P, float DeltaTime)
 		if (Cross(0.3f)) ShotNamed(TEXT("23_ability"), TEXT("thrown"));
 		if (Cross(2.f))
 		{
-			Report(TEXT("root bombs"));
+			MustHurt(TEXT("root bombs"));
 			UE_LOG(LogWWO, Display, TEXT("AutoTest ability: root bombs charge %.3f (cooldown %.0f s)"), Abilities->Charge(A), A->Cooldown);
 			Finish();
 		}
