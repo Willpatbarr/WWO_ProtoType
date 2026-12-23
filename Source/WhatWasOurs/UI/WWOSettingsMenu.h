@@ -181,7 +181,7 @@ private:
 	UWidget* MakeBrowser(TFunction<TArray<FWWOBrowserItem>()> Provider);
 	void ShowList(int32 BrowserIndex);
 	void OpenItem(int32 BrowserIndex, const FString& Key);
-	// The layout: five tabs across the top (Player, Combat, Enemies, Match, Items), each with its
+	// The layout: six tabs across the top (Player, Combat, Enemies, Match, Items, Controls), each with its
 	// pages listed down the left, and the open page in one column on the right. A page is a global
 	// section's sliders or a list of items to open (Items). GlobalSwitcher holds every page.
 	static constexpr int32 NumTopTabs = 6;
