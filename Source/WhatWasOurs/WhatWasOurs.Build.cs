@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using UnrealBuildTool;
 
 public class WhatWasOurs : ModuleRules
@@ -44,32 +46,61 @@ public class WhatWasOurs : ModuleRules
 		}
 	}
 
-	// The git commit this build is made from, into Intermediate/WWOBuildVersion/WWOBuildCommit.h
-	// (WWOVersion.cpp includes it). It is the game's network version: a joiner whose build differs
-	// from the host's is turned away (WWOVersion.h). The file is rewritten only when the commit
-	// changes, so only WWOVersion.cpp recompiles. No git (or not a clone): "unknown".
-	private void WriteBuildCommit(ReadOnlyTargetRules Target)
+	// The build's version, into Intermediate/WWOBuildVersion/WWOBuildCommit.h (WWOVersion.cpp includes
+	// it). It is the game's network version: a joiner whose build differs from the host's is turned
+	// away (WWOVersion.h). It names the source, not the commit: the first 7 hex digits of the SHA-1 of
+	// `git ls-tree HEAD` without its Tools and docs lines, so a commit that only touches Tools/ or
+	// docs/ (a release script, release.txt, a doc) keeps the number, and a shallow clone (the Windows
+	// release script fetches one commit) gets the same number as a full one. By hand:
+	//   git ls-tree HEAD | grep -v -E $'\t(Tools|docs)$' | shasum | cut -c1-7
+	// "-dirty" follows when Source/ has changes that aren't committed (the code may differ from
+	// another build of the same commit). No git (or not a clone): "unknown". The commit itself goes in
+	// too, for the log. The file is rewritten only when it changes, so only WWOVersion.cpp recompiles.
+	private static string RunGit(string Dir, string Args)
 	{
-		string ProjectDir = Target.ProjectFile != null ? Target.ProjectFile.Directory.FullName : Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
-		string Commit = "unknown";
 		try
 		{
-			ProcessStartInfo Info = new ProcessStartInfo("git", "rev-parse --short=7 HEAD")
+			ProcessStartInfo Info = new ProcessStartInfo("git", Args)
 			{
-				WorkingDirectory = ProjectDir, RedirectStandardOutput = true, RedirectStandardError = true,
+				WorkingDirectory = Dir, RedirectStandardOutput = true, RedirectStandardError = true,
 				UseShellExecute = false, CreateNoWindow = true
 			};
 			using (Process Git = Process.Start(Info))
 			{
-				string Output = Git.StandardOutput.ReadToEnd().Trim();
+				string Output = Git.StandardOutput.ReadToEnd();
 				Git.WaitForExit(10000);
-				if (Git.ExitCode == 0 && Output.Length > 0) Commit = Output;
+				return Git.ExitCode == 0 ? Output.Replace("\r", "") : null;
 			}
 		}
-		catch (Exception) { }
+		catch (Exception) { return null; }
+	}
+
+	private void WriteBuildCommit(ReadOnlyTargetRules Target)
+	{
+		string ProjectDir = Target.ProjectFile != null ? Target.ProjectFile.Directory.FullName : Path.GetFullPath(Path.Combine(ModuleDirectory, "..", ".."));
+		string Version = "unknown", Commit = "unknown";
+		string Tree = RunGit(ProjectDir, "ls-tree HEAD");
+		string Head = RunGit(ProjectDir, "rev-parse --short=7 HEAD");
+		if (Tree != null && Tree.Length > 0)
+		{
+			StringBuilder Kept = new StringBuilder();
+			foreach (string Line in Tree.Split('\n'))
+			{
+				if (Line.Length == 0 || Line.EndsWith("\tTools") || Line.EndsWith("\tdocs")) continue;
+				Kept.Append(Line).Append('\n');
+			}
+			using (SHA1 Sha = SHA1.Create())
+			{
+				byte[] Hash = Sha.ComputeHash(Encoding.UTF8.GetBytes(Kept.ToString()));
+				Version = BitConverter.ToString(Hash).Replace("-", "").ToLowerInvariant().Substring(0, 7);
+			}
+			string Changed = RunGit(ProjectDir, "status --porcelain -- Source");
+			if (Changed == null || Changed.Trim().Length > 0) Version += "-dirty";
+		}
+		if (Head != null && Head.Trim().Length > 0) Commit = Head.Trim();
 		string Dir = Path.Combine(ProjectDir, "Intermediate", "WWOBuildVersion");
 		string File = Path.Combine(Dir, "WWOBuildCommit.h");
-		string Text = "#pragma once\n// Written by WhatWasOurs.Build.cs: the git commit of this build.\n#define WWO_BUILD_COMMIT TEXT(\"" + Commit + "\")\n";
+		string Text = "#pragma once\n// Written by WhatWasOurs.Build.cs: this build's version (its source) and git commit.\n#define WWO_BUILD_COMMIT TEXT(\"" + Version + "\")\n#define WWO_BUILD_GIT_COMMIT TEXT(\"" + Commit + "\")\n";
 		Directory.CreateDirectory(Dir);
 		if (!System.IO.File.Exists(File) || System.IO.File.ReadAllText(File) != Text) System.IO.File.WriteAllText(File, Text);
 		PrivateIncludePaths.Add(Dir);

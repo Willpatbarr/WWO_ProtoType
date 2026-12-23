@@ -49,5 +49,6 @@ private:
 	UPROPERTY() TObjectPtr<UStaticMeshComponent> Edge; // its outline on the floor
 	FWWOEffectLife Life; // its numbers are in the constructor
 	float TickLeft = 0.f;
+	bool bHadOwner = false; // made by someone's kit (SpawnFog's owner): it never falls back to this machine's player
 	friend class FWWORegress; // the life scenarios read its looks
 };

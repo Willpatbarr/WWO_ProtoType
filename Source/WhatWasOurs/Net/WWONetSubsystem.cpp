@@ -3,6 +3,7 @@
 #include "WWOVersion.h"
 #include "Systems/WWOConfig.h"
 #include "Game/WWOPlayerState.h"
+#include "Game/WWOGameMode.h"
 #include "Misc/Paths.h"
 #include "Misc/FileHelper.h"
 #include "Systems/WWOWorldSubsystem.h"
@@ -31,6 +32,13 @@ namespace
 	FString TagPath() { return WWOConfig::SavedPath(TEXT("GamerTag.txt")); } // Saved/WWO/GamerTag.txt
 	FString LastAddressPath() { return WWOConfig::SavedPath(TEXT("LastJoinAddress.txt")); }
 	constexpr int32 UsualPort = 7777; // the engine's default; a second copy on one machine gets the next free one
+
+	// The cap of the game this host is running: its game mode's (AWWOGameMode::PlayerCap).
+	int32 HostedCap(const UWorld* World)
+	{
+		const AWWOGameMode* GM = World ? World->GetAuthGameMode<AWWOGameMode>() : nullptr;
+		return GM ? GM->PlayerCap() : (UWWOWorldSubsystem::IsPvP(World) ? UWWONetSubsystem::MaxPvPPlayers : UWWONetSubsystem::MaxPlayers);
+	}
 }
 
 const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
@@ -42,7 +50,7 @@ const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
 		{ "L_Arboretum", TEXT("Arboretum"), TEXT("4 v 4 · greenhouses over a tunnel"), true, false, 4 },
 		{ "L_Cascade", TEXT("Cascade"), TEXT("6 v 6 · decks and bridges over the falls"), true, true, 6 },
 		{ "L_TestRange", TEXT("Test Range"), TEXT("Gray-box sandbox, no waves"), false, true, 4 },
-		{ "L_FootRaceTest", TEXT("FootRace Test"), TEXT("4 v 4 · two lanes of rooms and a hub"), false, true, 4 },
+		{ "L_FootRaceTest", TEXT("FootRace Test"), TEXT("4 v 4 · two lanes of rooms and a hub"), false, true, 4, true },
 	};
 	return List;
 }
@@ -50,6 +58,22 @@ const TArray<FWWOMapInfo>& UWWONetSubsystem::Maps()
 const FWWOMapInfo* UWWONetSubsystem::FindMap(FName Level)
 {
 	return Maps().FindByPredicate([Level](const FWWOMapInfo& M) { return M.Level == Level; });
+}
+
+int32 UWWONetSubsystem::PlayerCap(FName Level, bool bPvP, bool bFootRace)
+{
+	if (bFootRace)
+	{
+		const FWWOMapInfo* Info = FindMap(Level);
+		return 2 * (Info ? FMath::Max(Info->TeamSize, 1) : 4);
+	}
+	return bPvP ? MaxPvPPlayers : MaxPlayers;
+}
+
+bool UWWONetSubsystem::IsFootRaceMap(FName Level)
+{
+	const FWWOMapInfo* Info = FindMap(Level);
+	return Info && Info->bFootRace;
 }
 
 FString UWWONetSubsystem::MapTitle(FName Level)
@@ -69,7 +93,7 @@ FString UWWONetSubsystem::MatchOptions(bool bListen, bool bPvP, int32 Bots)
 
 bool UWWONetSubsystem::TravelAsPvP(FName Level, bool bWasPvP, bool bWasFootRace)
 {
-	if (Level.ToString().Contains(TEXT("FootRace"))) return false; // FootRace is chosen by the map (AWWOGameMode::InitGame); "pvp" would override it
+	if (IsFootRaceMap(Level)) return false; // FootRace is chosen by the map (AWWOGameMode::InitGame); "pvp" would override it
 	const FWWOMapInfo* Info = FindMap(Level);
 	if (!Info) return bWasPvP;
 	if (Info->bPvP && !Info->bPvE) return true;      // a PvP-only map is never waves
@@ -162,6 +186,7 @@ void UWWONetSubsystem::PublishMatch(const UObject* WorldContext)
 	if (GS) for (const APlayerState* PS : GS->PlayerArray) if (PS && !PS->IsABot()) ++Players;
 	const bool bPvP = UWWOWorldSubsystem::IsPvP(World);
 	FOnlineSessionSettings Next = *Settings;
+	Next.NumPublicConnections = HostedCap(World); // the mode this map actually opened in (a map change can change it)
 	Next.Set(MapKey, UGameplayStatics::GetCurrentLevelName(World), EOnlineDataAdvertisementType::ViaOnlineService);
 	Next.Set(PvPKey, bPvP ? 1 : 0, EOnlineDataAdvertisementType::ViaOnlineService);
 	Next.Set(PlayersKey, FMath::Max(Players, 1), EOnlineDataAdvertisementType::ViaOnlineService);
@@ -333,11 +358,22 @@ bool UWWONetSubsystem::JoinTyped(const FString& Typed)
 	FFileHelper::SaveStringToFile(LastJoinAddress, *LastAddressPath());
 	CancelSearch();
 	EndSession(); // a session from an earlier game this run
-	// A name with no dot and no port ("will-mac-mini", a Tailscale short name) reads as a map name to the
-	// engine's URL parser (URL.cpp): give it the usual port so it reads as a host.
-	const FString Travel = Address.Contains(TEXT(":")) ? Address : FString::Printf(TEXT("%s:%d"), *Address, UsualPort);
-	JoinAddress(Travel);
+	JoinAddress(Address);
 	return true;
+}
+
+FString UWWONetSubsystem::TravelUrl(const FString& Address)
+{
+	// The engine's URL parser (URL.cpp, FURL::FURL) reads a word with no dot as a map name, and with
+	// ":port" takes the text before the colon for a protocol whenever it has no dot ("localhost:7777"
+	// fails as InvalidURL). With the protocol written out ("unreal://") it parses no second protocol, and
+	// "name:port" then reads as host and port. The net driver resolves the name off the game thread
+	// (FNetConnectionAddressResolution); a name that doesn't resolve fails like an unreachable address.
+	if (Address.Contains(TEXT("://"))) return Address;
+	FString HostPart = Address, Port;
+	if (!Address.Split(TEXT(":"), &HostPart, &Port, ESearchCase::IgnoreCase, ESearchDir::FromEnd)) Port = FString::FromInt(UsualPort);
+	if (HostPart.Contains(TEXT("."))) return Address; // an IP or a dotted name already reads as a host
+	return FString::Printf(TEXT("%s://%s:%s"), *FURL::UrlConfig.DefaultProtocol, *HostPart, *Port);
 }
 
 FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
@@ -354,7 +390,7 @@ FString UWWONetSubsystem::DescribeStatus(const UObject* WorldContext) const
 	{
 	case NM_ListenServer:
 		Line = FString::Printf(TEXT("Hosting a %s: %d of %d players. Others join at %s"), bPvP ? TEXT("PvP game") : TEXT("game"), Players,
-			bPvP ? MaxPvPPlayers : MaxPlayers, *ShareAddresses(World));
+			HostedCap(World), *ShareAddresses(World));
 		break;
 	case NM_Client:
 		Line = FString::Printf(TEXT("In a %s: %d players"), bPvP ? TEXT("PvP game") : TEXT("game"), Players);
@@ -422,7 +458,7 @@ void UWWONetSubsystem::CreateSession()
 	const IOnlineSessionPtr S = Sessions();
 	FOnlineSessionSettings Settings;
 	Settings.bIsLANMatch = true;
-	Settings.NumPublicConnections = bPendingPvP ? MaxPvPPlayers : MaxPlayers;
+	Settings.NumPublicConnections = PlayerCap(PendingMap, bPendingPvP, !bPendingPvP && IsFootRaceMap(PendingMap)); // as AWWOGameMode::InitGame will choose
 	Settings.bShouldAdvertise = true;
 	Settings.bAllowJoinInProgress = true;
 	Settings.bUsesPresence = false;
@@ -567,17 +603,9 @@ void UWWONetSubsystem::JoinAddress(const FString& Address)
 	Status = TEXT("Joining ") + Address;
 	bVersionRefused = false;
 	bShowTitle = false;
-	UE_LOG(LogWWO, Display, TEXT("Net: joining %s"), *Address);
-	PC->ClientTravel(GamerTag.IsEmpty() ? Address : Address + TagOption(), TRAVEL_Absolute); // the host names you from it
-}
-
-void UWWONetSubsystem::Leave()
-{
-	EndSession();
-	Status = FString();
-	const UWorld* World = GetWorld();
-	// The same map alone, in the mode it was (a PvP map's spawn points aren't for waves).
-	if (World) UGameplayStatics::OpenLevel(GetWorld(), FName(*UGameplayStatics::GetCurrentLevelName(World)), true, MatchOptions(false, UWWOWorldSubsystem::IsPvP(World), -1));
+	const FString Url = TravelUrl(Address);
+	UE_LOG(LogWWO, Display, TEXT("Net: joining %s (%s)"), *Address, *Url);
+	PC->ClientTravel(GamerTag.IsEmpty() ? Url : Url + TagOption(), TRAVEL_Absolute); // the host names you from it
 }
 
 void UWWONetSubsystem::HandleCommandLine(const UObject* WorldContext)

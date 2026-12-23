@@ -10,7 +10,6 @@
 // - LeaveToTitle(): ends or leaves the game and goes back to the launch screen.
 // The launch screen (UWWOLaunchMenu) shows when the game starts (WantsTitle), not on test runs.
 // - JoinAddress(Ip): joins a host directly (no search), e.g. "127.0.0.1" for a second copy on this Mac.
-// - Leave(): back to playing alone.
 // Command line (for testing): -WWOHost hosts on start; -WWOJoin finds and joins a LAN game,
 // -WWOJoin=<ip> joins that address (the launch screen's "join by address" box does the same).
 
@@ -30,6 +29,7 @@ struct FWWOMapInfo
 	FString Title, Blurb;
 	bool bPvP = false, bPvE = false;
 	int32 TeamSize = 4; // PvP players per team (a local PvP match fills both teams with bots)
+	bool bFootRace = false; // opens as FootRace (AWWOGameMode::InitGame), whatever the mode before
 };
 
 // An open game found on the LAN.
@@ -52,6 +52,11 @@ public:
 	// Wave survival: up to 6 players (PvP will allow 12).
 	static constexpr int32 MaxPlayers = 6;     // co-op waves
 	static constexpr int32 MaxPvPPlayers = 12; // team deathmatch
+	// The people a game takes (bots aside): co-op MaxPlayers, team deathmatch MaxPvPPlayers, FootRace both
+	// teams at the map's TeamSize. The one answer for the host's refusal (AWWOGameMode::PreLogin), the
+	// advertised places and the status line.
+	static int32 PlayerCap(FName Level, bool bPvP, bool bFootRace);
+	static bool IsFootRaceMap(FName Level); // the map table's bFootRace: FootRace is chosen by the map (AWWOGameMode::InitGame)
 
 	// bPvP: team deathmatch instead of waves. Bots: bot players in a PvP match (-1 = the host's Bots setting).
 	void Host(FName Map, bool bPvP = false, int32 Bots = -1);
@@ -89,7 +94,11 @@ public:
 	const FString& GetGamerTag() const { return GamerTag; }
 	void SetGamerTag(const FString& Typed, bool bSave = true);
 	FString WithName(const FString& Options) const; // Options plus ?Tag=<tag> when there is one (AWWOGameMode::InitNewPlayer reads it)
-	void JoinAddress(const FString& Address);
+	void JoinAddress(const FString& Address); // travels to TravelUrl(Address)
+	// The travel URL for an address: unchanged for an IP or a dotted name; a bare machine name
+	// ("localhost", a Tailscale short name) gets the protocol written out and a port, the only form the
+	// engine's URL parser reads as a host (see the .cpp).
+	static FString TravelUrl(const FString& Address);
 	// Join by a typed address: an IP ("100.101.102.103"), a machine name (a Tailscale name works),
 	// either with ":port". LAN search can't see across Tailscale, so remote friends join this way.
 	// False (and Status says why) when it isn't an address. The last one is kept in
@@ -97,7 +106,6 @@ public:
 	bool JoinTyped(const FString& Typed);
 	static bool CleanAddress(const FString& Typed, FString& Out);
 	const FString& GetLastJoinAddress() const { return LastJoinAddress; }
-	void Leave();
 
 	// What it's doing, for the menu ("Searching...", "No LAN games found", "Lost the connection"...).
 	FString Status;

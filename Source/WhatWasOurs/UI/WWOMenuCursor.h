@@ -31,6 +31,10 @@ public:
 	// The right stick's sideways tilt (its up and down scrolls): the character menu turns the
 	// character with it.
 	static inline float RightStickX = 0.f;
+	// The platform sends a stick's return to zero once, on the change (AppleControllerInterface.cpp): one
+	// that comes while no cursor is listening (the menu closed with the stick held) would be lost, and the
+	// character would keep turning when the menu opens again.
+	virtual ~FWWOMenuCursor() override { RightStickX = 0.f; }
 
 	// The game viewport: the cursor centers in it, stays in it and moves in its scale.
 	void SetViewport(const TSharedPtr<SWidget>& InViewport) { Viewport = InViewport; }

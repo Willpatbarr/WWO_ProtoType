@@ -5,6 +5,8 @@
 // (`AutoTest net: <step> ...`, each one in detail as `NetCorrection ...`). Both log the joiner's position every second (compare the two logs),
 // and take screenshots of the other player (50_net_host_N every 3 s, 50_net_client_N at the stops).
 // Both then shoot the nearest dummy, and the joiner punches one (the host checks its hits; forged ones are refused).
+// Last, the joiner sprints and reloads: the reload stops the sprint on both machines (the host's copy
+// must not keep sprinting) and nothing puts the sprint back and cancels the reload.
 // Then the host restarts the run (online that's a ServerTravel): both should arrive on the fresh map
 // together (`AutoTest net: round 2 ...`). The joiner then quits; the host quits once the joiner has left.
 
@@ -44,13 +46,16 @@ namespace
 	const FNetStep NetSteps[] = {
 		{ 0.f, TEXT("idle") }, { 3.f, TEXT("walk") }, { 5.f, TEXT("sprint") }, { 6.5f, TEXT("slide") },
 		{ 8.f, TEXT("stop") }, { 12.f, TEXT("crouch_walk") }, { 15.f, TEXT("jump") }, { 19.f, TEXT("mantle") },
-		{ 22.f, TEXT("shoot") }, { 25.5f, TEXT("melee") }, { 31.5f, TEXT("revive") }, { 46.5f, TEXT("end") },
+		{ 22.f, TEXT("shoot") }, { 25.5f, TEXT("melee") }, { 31.5f, TEXT("revive") }, { 46.5f, TEXT("sprint_reload") },
+		{ 50.f, TEXT("end") },
 	};
 	constexpr int32 NumNetSteps = UE_ARRAY_COUNT(NetSteps);
 	constexpr float SettleSeconds = 4.f; // after both are in: the joiner's world loads, bodies get their models
 	constexpr float WaitLimit = 180.f;   // give up waiting for the other player
 	constexpr float HostLimit = 120.f;   // the host quits by then even if the joiner never left
-	constexpr float RestartAt = 48.5f;  // the host downs both players: the lost round restarts the run (the joiner is done at 48)
+	constexpr float RestartAt = 52.f;   // the host downs both players: the lost round restarts the run (the joiner is done at 51.5)
+	constexpr float SprintReloadAt = 47.2f, SprintReloadCheck = 49.8f; // the joiner reloads mid-sprint; checked before the step ends
+	constexpr float UltAt = 50.2f, UltReport = 51.7f; // the joiner casts its ult once it has stopped
 	constexpr float ReviveDownAt = 32.f, ReviveReport = 46.f; // the host goes down; the joiner runs over and revives it
 	constexpr float ShootFrom = 22.f, ShootTo = 25.f; // both shoot their nearest dummy (the host checks the joiner's hits)
 	constexpr float MeleeFrom = 25.5f;                // the joiner walks up to the nearest dummy and punches it
@@ -301,8 +306,8 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 			bHost ? TEXT("host") : TEXT("joiner"), Joiner->Abilities->ThornfistActive() != nullptr, FWWOTestTally::Get().AbilitiesUsed);
 	}
 	// Ult (end of the run): the joiner casts its ult; the host runs the blast and everyone sees it.
-	if (!bHost && Crossed(46.7f)) PC->JustPressed[(int32)EWWOAction::Ult] = true;
-	if (Crossed(48.2f))
+	if (!bHost && Crossed(UltAt)) PC->JustPressed[(int32)EWWOAction::Ult] = true;
+	if (Crossed(UltReport))
 	{
 		const AWWOCharacter* Joiner = bHost ? Other : P;
 		UE_LOG(LogWWO, Display, TEXT("AutoTest net: %s: joiner ults the host cast %d, blasts seen from the host %d, joiner still ulting %d"),
@@ -431,6 +436,33 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 			UE_LOG(LogWWO, Display, TEXT("AutoTest net: joiner sees the host dead %d, health %.0f; revive bar reached %.2f; host clip %s"),
 				Other->Health->bDead, Other->Health->Health, AutoNetReviveSeen, *Other->Body->CurrentAnim().ToString());
 		}
+	}
+
+	// Sprint and reload (46.5 to 50 s): a reload ends a sprint through the move input, so the host's copy
+	// stops sprinting too (it used to keep running at sprint speed, and its corrections put the sprint
+	// back on the joiner, which cancelled the reload).
+	if (!bHost && Crossed(SprintReloadAt))
+	{
+		const bool bWasSprinting = P->MoveState.bSprinting;
+		P->Weapon->Ammo = 1;
+		PC->JustPressed[(int32)EWWOAction::Reload] = true;
+		UE_LOG(LogWWO, Display, TEXT("AutoTest net: joiner reloads mid-sprint (sprinting %d, speed %.2f)"), bWasSprinting, FVector2D(P->GetVelocity()).Size() / WWO::M);
+	}
+	if (Crossed(SprintReloadAt + 0.5f + (bHost ? JoinerLag + 0.3f : 0.f)))
+	{
+		const AWWOCharacter* Joiner = bHost ? Other : P;
+		if (Joiner)
+		{
+			UE_LOG(LogWWO, Display, TEXT("AutoTest net: %s joiner sprinting %d, speed %.2f, reloading %d"), bHost ? TEXT("host's copy:") : TEXT("own:"),
+				Joiner->MoveState.bSprinting, FVector2D(Joiner->GetVelocity()).Size() / WWO::M, Joiner->Weapon->bReloading);
+			if (bHost) WWOTest::Check(TEXT("net"), !Joiner->MoveState.bSprinting, TEXT("the joiner's reload stopped its sprint on the host too"));
+		}
+	}
+	if (!bHost && Crossed(SprintReloadCheck))
+	{
+		WWOTest::Check(TEXT("net"), P->Weapon->bReloading || P->Weapon->Ammo >= P->Weapon->MagazineSize(),
+			FString::Printf(TEXT("a reload started mid-sprint isn't cancelled (ammo %d of %d, reloading %d, sprinting %d)"),
+				P->Weapon->Ammo, P->Weapon->MagazineSize(), P->Weapon->bReloading, P->MoveState.bSprinting));
 	}
 
 	auto LookAt = [P](const AActor* A)
@@ -571,6 +603,12 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 			bAutoNetSawMantle = false;
 		}
 		else if (Step == TEXT("shoot") || Step == TEXT("melee")) { PC->MoveValue = FVector2D::ZeroVector; }
+		else if (Step == TEXT("sprint_reload"))
+		{
+			UE_LOG(LogWWO, Display, TEXT("AutoTest net: clear run %.1f m"), FaceOpen());
+			PC->MoveValue = FVector2D(0.f, 1.f);
+			Press(EWWOAction::Sprint);
+		}
 		else if (Step == TEXT("end"))
 		{
 			PC->MoveValue = FVector2D::ZeroVector;
@@ -583,6 +621,8 @@ void FWWOAutoTest::UpdateAutoNetTest(float DeltaTime)
 	// Inside the steps.
 	if (Step == TEXT("slide") && Crossed(6.6f)) Release(EWWOAction::Crouch);
 	if (Step == TEXT("crouch_walk") && Crossed(12.1f)) Release(EWWOAction::Crouch);
+	if (Step == TEXT("sprint_reload") && Crossed(46.6f)) Release(EWWOAction::Sprint);
+	if (Step == TEXT("sprint_reload") && Crossed(SprintReloadCheck - 0.4f)) PC->MoveValue = FVector2D::ZeroVector;
 	if (Step == TEXT("jump"))
 	{
 		if (Crossed(15.1f)) { Release(EWWOAction::Crouch); PC->MoveValue = FVector2D(0.f, 1.f); }

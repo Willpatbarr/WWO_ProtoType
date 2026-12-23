@@ -45,6 +45,7 @@ AWWOSporeFog* AWWOSporeFog::SpawnFog(UWorld* World, const FVector& At, float Rad
 	Fog->Radius = RadiusM;
 	Fog->Duration = Seconds * (1.f + UWWOLoadoutSubsystem::Bonus(InOwner ? static_cast<const UObject*>(InOwner) : World, "fog_longer")); // Longer Fog trait (the owner's)
 	Fog->bBlocksSight = bThick;
+	Fog->bHadOwner = InOwner != nullptr;
 	Fog->Opacity = bThick ? 0.32f : 0.22f;
 	Fog->FinishSpawning(FTransform(At));
 	return Fog;
@@ -158,10 +159,13 @@ void AWWOSporeFog::Tick(float DeltaSeconds)
 	if (TickLeft > 0.f) return;
 	TickLeft += FogTick; // not reset: a late frame doesn't cost damage
 	// Whose Spore Fog Damage: the player whose kit made the fog (its owner, or whoever owns that:
-	// a spore patch, a grenade), else, for a fog nobody owns, this machine's player.
+	// a spore patch, a grenade), else, for a fog made with no owner (the stress runs), this machine's
+	// player. A fog whose player has left does no harm: its owner is a destroyed character until the
+	// next garbage collection, then nobody (it used to fall back to the host's kit and kill credit).
 	UWWOWorldSubsystem* WS = UWWOWorldSubsystem::Get(this);
 	const AWWOCharacter* Player = UWWOWorldSubsystem::PlayerOf(this);
-	if (!Player && !GetOwner()) Player = WS->GetPlayer();
+	if (Player && !IsValid(Player)) Player = nullptr;
+	if (!Player && !bHadOwner) Player = WS->GetPlayer();
 	const UWWOAbilityData* Ability = Player ? Player->Abilities->Equipped(WWOIds::Ability::SporeFogDamage) : nullptr;
 	if (!Ability || Strength() < 0.3f) return;
 	const float Hit = Ability->FogDps * (1.f + UWWOLoadoutSubsystem::Bonus(Player, "poison_damage")) * FogTick; // Stronger Poison

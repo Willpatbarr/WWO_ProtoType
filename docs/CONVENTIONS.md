@@ -57,6 +57,9 @@ What the code does consistently, and what to reuse instead of rewriting. Paths a
 
 - `SimulateMove` reads only `MoveIn` and the move state: no other member, no world query whose answer
   could differ between machines.
+- Nothing else writes the move state. Gun or kit state that changes how you move reaches `SimulateMove` as a
+  `MoveIn` bit captured in `CaptureMoveInput` (a reload or punch: `MoveBusy`, which stops a sprint), because the
+  host's copy only sees your input: a direct write is undone by the next correction or combined move.
 - The move state is one struct, `FWWOMoveState`, held once by the character (`MoveState`; read it as
   `P->MoveState.bSliding`). `GetMoveState` / `SetMoveState` copy it whole, and the saved moves store it whole.
   New movement state goes in two places: a field in `FWWOMoveState` (`Player/WWOCharacter.h`), and a line in

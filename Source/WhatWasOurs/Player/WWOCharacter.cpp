@@ -170,6 +170,9 @@ void AWWOCharacter::TickRemoteOnHost(float DeltaSeconds)
 		Abilities->UpdateAbilities(DeltaSeconds);   // recharges (their presses arrive as ServerUseAbility)
 		Ult->UpdateUlt(DeltaSeconds);               // a cast ult plays out here (and its charge)
 	}
+	// Died mid-ult (the kill height): end it, as the player's own machine does (Tick), or it would carry
+	// on after the respawn or revive and go off at the spawn point.
+	else if (Ult->bActive) Ult->Abort(false);
 	if (!bUlting && EntrenchLeft <= 0.f) UpdateModel(); // the body replicates to everyone else
 }
 

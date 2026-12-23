@@ -110,7 +110,7 @@ struct FWWOShellAnchorSet
 namespace WWOShellAnchors
 {
 	// blender_rig_cm to the robot mesh's space (SK_RobotSkeleton's component space): x left, y forward,
-	// z up, so only y flips. Checked at run time against the skeleton (Verify, logged once).
+	// z up, so only y flips. Checked against the skeleton (a run-time check, removed Dec 2026): the seams land on their joints to 0.00 cm.
 	inline FVector FromRig(const FVector& Rig) { return FVector(Rig.X, -Rig.Y, Rig.Z); }
 
 	// Config/ShellAnchors/<Part>.json made for Mesh's reference pose (bones looked up in it), read and
@@ -128,8 +128,4 @@ namespace WWOShellAnchors
 
 	// A point in the mesh's reference pose (component space: P, X = N, Z = Up) as a point against Bone.
 	FWWOShellPoint MakePoint(const USkeletalMesh* Mesh, FName Bone, const FVector& P, const FVector& N, const FVector& Up, float Size);
-
-	// Logs (once a run) how well FromRig puts the seams on the skeleton's joints and the parts within the
-	// mesh's height, and what the other axis guesses would have scored.
-	void Verify(const USkeletalMesh* Mesh);
 }

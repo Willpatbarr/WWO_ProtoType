@@ -47,13 +47,26 @@ namespace
 		}));
 }
 
+namespace
+{
+	FName LevelOf(const FString& MapName) // the map table's name for a world's map name
+	{
+		FString Level = FPaths::GetBaseFilename(MapName);
+		Level.RemoveFromStart(TEXT("UEDPIE_0_"));
+		return FName(*Level);
+	}
+}
+
 int32 AWWOGameMode::FootRaceTeamSize(const FString& MapName)
 {
 	// The map table's team size (UWWONetSubsystem::Maps); 4 for a map it doesn't list.
-	FString Level = FPaths::GetBaseFilename(MapName);
-	Level.RemoveFromStart(TEXT("UEDPIE_0_"));
-	const FWWOMapInfo* Info = UWWONetSubsystem::FindMap(FName(*Level));
+	const FWWOMapInfo* Info = UWWONetSubsystem::FindMap(LevelOf(MapName));
 	return Info ? FMath::Max(Info->TeamSize, 1) : 4;
+}
+
+int32 AWWOGameMode::PlayerCap() const
+{
+	return UWWONetSubsystem::PlayerCap(LevelOf(GetWorld()->GetMapName()), bPvP, bFootRace);
 }
 
 AWWOGameMode::AWWOGameMode()
@@ -72,7 +85,7 @@ void AWWOGameMode::InitGame(const FString& MapName, const FString& Options, FStr
 	bPvP = UGameplayStatics::HasOption(Options, TEXT("pvp"));
 	bTester = !bPvP && (UGameplayStatics::HasOption(Options, TEXT("tester")) || WWOSwitches::Has(TEXT("WWOTester")));
 	// The one rules object of this match.
-	bFootRace = !bPvP && !bTester && (UGameplayStatics::HasOption(Options, TEXT("footrace")) || MapName.Contains(TEXT("FootRace")));
+	bFootRace = !bPvP && !bTester && (UGameplayStatics::HasOption(Options, TEXT("footrace")) || UWWONetSubsystem::IsFootRaceMap(LevelOf(MapName)));
 	if (bPvP) Rules = MakeUnique<FWWOTeamDeathmatch>(*this);
 	else if (bFootRace) Rules = MakeUnique<FWWOFootRaceRules>(*this);
 	else if (bTester) Rules = MakeUnique<FWWOTesterRules>(*this);
@@ -130,7 +143,7 @@ void AWWOGameMode::PreLogin(const FString& Options, const FString& Address, cons
 {
 	Super::PreLogin(Options, Address, UniqueId, ErrorMessage);
 	// The advertised places are a promise nothing else keeps: a full game says so here.
-	const int32 Most = bFootRace ? FootRaceTeamSize(GetWorld()->GetMapName()) * 2 : bPvP ? UWWONetSubsystem::MaxPvPPlayers : UWWONetSubsystem::MaxPlayers;
+	const int32 Most = PlayerCap();
 	if (ErrorMessage.IsEmpty() && People() >= Most) ErrorMessage = FString::Printf(TEXT("The game is full (%d players)"), Most);
 }
 

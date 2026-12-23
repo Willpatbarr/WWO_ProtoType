@@ -199,7 +199,7 @@ An enemy, the teammate or a bot that walks somewhere (or a new way of walking):
    PvP respawns), a `NavMeshBoundsVolume`, optionally a `TargetPoint` tagged `KillZ`.
    Generated maps are built by scripts in `Tools/` from a geometry JSON; change the script, not the map.
 2. A row in `UWWONetSubsystem::Maps()` (`Net/WWONetSubsystem.cpp`): level, title, blurb, PvP, PvE, team
-   size. The launch screen and the Maps page read this table.
+   size, and `true` last for a FootRace map (it opens as FootRace). The launch screen and the Maps page read this table.
 3. `+MapsToCook` in `Config/DefaultGame.ini`.
 4. Test: `-WWOAutoTestMaps` on the map, then a bot match with `-WWOPerfTest`.
 

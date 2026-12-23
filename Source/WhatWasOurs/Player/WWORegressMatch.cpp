@@ -1112,4 +1112,47 @@ void FWWORegress::AddMatchScenarios(TArray<FWWORegressScenario>& Out, const UWWO
 		};
 		Out.Add(S);
 	}
+
+	// --- Joining by address: the travel URL and how the engine's URL parser reads it (UWWONetSubsystem::TravelUrl) ---
+	// Each: "<url> | valid <0|1> host <host> port <port>". A bare name must read as a host, not a protocol or a map.
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("net.join_url");
+		S.Step = [](FWWORegress& R, int32 Tick)
+		{
+			const TCHAR* Typed[] = { TEXT("localhost"), TEXT("localhost:7778"), TEXT("will-mac-mini"), TEXT("127.0.0.1"), TEXT("127.0.0.1:7777"),
+				TEXT("100.101.102.103:7780"), TEXT("will-mac-mini.tail1234.ts.net") };
+			for (const TCHAR* T : Typed)
+			{
+				const FString Url = UWWONetSubsystem::TravelUrl(T);
+				const FURL Parsed(nullptr, *Url, TRAVEL_Absolute);
+				R.Record(T, FString::Printf(TEXT("%s | valid %d host %s port %d"), *Url, Parsed.Valid, *Parsed.Host, Parsed.Port));
+			}
+			return true;
+		};
+		Out.Add(S);
+	}
+
+	// --- The people a hosted game takes (UWWONetSubsystem::PlayerCap): (level, team deathmatch, FootRace) ---
+	{
+		FWWORegressScenario S;
+		S.Name = TEXT("net.player_cap");
+		S.Step = [](FWWORegress& R, int32 Tick)
+		{
+			struct FCase { const TCHAR* Key; FName Level; bool bPvP, bFootRace; };
+			const FCase Cases[] = {
+				{ TEXT("waves_arena"), "L_Arena", false, false },
+				{ TEXT("tdm_arboretum"), "L_Arboretum", true, false },
+				{ TEXT("tdm_cascade"), "L_Cascade", true, false },
+				{ TEXT("footrace_test"), "L_FootRaceTest", false, true },
+				{ TEXT("footrace_unlisted"), "L_NoSuchFootRace", false, true },
+			};
+			for (const FCase& C : Cases) R.Record(C.Key, UWWONetSubsystem::PlayerCap(C.Level, C.bPvP, C.bFootRace));
+			// What a host advertises before the map opens: FootRace from the map name, as InitGame decides.
+			R.RecordBool(TEXT("footrace_test_is_footrace"), UWWONetSubsystem::IsFootRaceMap("L_FootRaceTest"));
+			R.RecordBool(TEXT("arena_is_footrace"), UWWONetSubsystem::IsFootRaceMap("L_Arena"));
+			return true;
+		};
+		Out.Add(S);
+	}
 }

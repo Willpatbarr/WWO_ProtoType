@@ -43,6 +43,7 @@ enum EWWOMoveBit : uint8
 	MoveFrozen = 1 << 5,     // the ult or Entrench: no moving
 	MoveLunge = 1 << 6,      // Held: lunging this move, at Push (the velocity your machine aimed it with)
 	MoveLaunch = 1 << 7,     // Pressed: launched this move (Spore Dash), Push is the new velocity
+	MoveBusy = 1 << 7,       // Held: the gun is reloading or punching (as a Held bit 7 is free: MoveLaunch is Pressed only)
 };
 
 struct FWWOMoveInput
@@ -79,6 +80,7 @@ struct FWWOMoveState
 	bool bLandedSprinting = false;
 	bool bMantling = false;
 	bool bLungeFlight = false;    // moving as a lunge this move (both machines, from MoveLunge)
+	bool bGunWasBusy = false;     // MoveBusy last move (edge detection inside the simulation: a reload or punch starting stops a sprint)
 	int32 JumpsUsed = 0;          // a byte on the wire
 	float TakeoffSpeed = 0.f;     // m/s, keeps sprint/slide momentum while airborne
 	float SlideSpeedNow = 0.f;    // m/s

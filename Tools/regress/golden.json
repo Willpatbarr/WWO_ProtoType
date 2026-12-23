@@ -12862,6 +12862,24 @@
     "t360.at": "32.43,977.09,142.15",
     "t360.yaw": "-88.5656"
   },
+  "net.join_url": {
+    "100.101.102.103:7780": "100.101.102.103:7780 | valid 1 host 100.101.102.103 port 7780",
+    "127.0.0.1": "127.0.0.1 | valid 1 host 127.0.0.1 port 7777",
+    "127.0.0.1:7777": "127.0.0.1:7777 | valid 1 host 127.0.0.1 port 7777",
+    "localhost": "unreal://localhost:7777 | valid 1 host localhost port 7777",
+    "localhost:7778": "unreal://localhost:7778 | valid 1 host localhost port 7778",
+    "will-mac-mini": "unreal://will-mac-mini:7777 | valid 1 host will-mac-mini port 7777",
+    "will-mac-mini.tail1234.ts.net": "will-mac-mini.tail1234.ts.net | valid 1 host will-mac-mini.tail1234.ts.net port 7777"
+  },
+  "net.player_cap": {
+    "arena_is_footrace": "0",
+    "footrace_test": "8",
+    "footrace_test_is_footrace": "1",
+    "footrace_unlisted": "8",
+    "tdm_arboretum": "12",
+    "tdm_cascade": "12",
+    "waves_arena": "6"
+  },
   "net.travel_mode": {
     "footrace_to_arboretum": "1",
     "footrace_to_cascade": "1",

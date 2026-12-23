@@ -36,8 +36,7 @@ void UWWOWeaponComponent::UpdateMelee(float DeltaSeconds)
 		MeleeProgress = 0.f;
 		bMeleeLanded = false;
 		bMeleeConnected = false; // (the swing's whoosh is a miss's sound: MeleeStrike plays it when nothing was hit)
-		CancelReload(); // meleeing cancels a reload, like Destiny
-		P->MoveState.bSprinting = false;
+		CancelReload(); // meleeing cancels a reload, like Destiny (and stops a sprint, through the move input: MoveBusy)
 		AActor* Target = FindLungeTarget();
 		MeleeTarget = Target;
 		// Online, the punch shows on your full body for everyone else (the host's copy replicates it).

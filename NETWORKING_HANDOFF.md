@@ -7,7 +7,7 @@ The phases below are a log, written as each was done; where an older line disagr
 - Enemy and ally projectiles, health, glow and animation show on every machine (they were host-only at first).
 - `Config/ShippedSettings.json` is tracked in git, not ignored.
 - Mac with Windows works on a LAN (Will, 2026-12).
-- Same build only: each build carries its git commit (`WWOVersion.h`, written by `WhatWasOurs.Build.cs`), mixed into the engine's network version, so a joiner on another build is refused ("the host has a different version"). The title shows the build bottom right. Mac and Windows builds for a session must come from the same commit.
+- Same build only: each build carries an id of its source (`WWOVersion.h`, written by `WhatWasOurs.Build.cs`: a hash of `git ls-tree HEAD` without Tools/ and docs/, plus `-dirty` for uncommitted changes in Source/), mixed into the engine's network version, so a joiner on another build is refused ("the host has a different version"). The title shows the build bottom right. Mac and Windows builds for a session must come from the same source: the same commit, or commits that differ only in Tools/ or docs/ (a release.txt edit doesn't change the build).
 - Beyond the LAN (friends over Tailscale): LAN search can't see across it, so the launch screen's Online join has an "Or join by address" box (`UWWONetSubsystem::JoinTyped`, last address kept in `Saved/WWO/LastJoinAddress.txt`), and the host sees what to share, Tailscale address first (`ShareAddresses`: on the host step and the Multiplayer page).
 
 Goal: LAN multiplayer. Up to 6 players in wave survival now; PvP (up to 12) later, so everything is
@@ -34,7 +34,7 @@ packaged Mac build (Windows later). Read HANDOFF.md first for project convention
   predates the networking code: **re-run the script.**
 - **Sessions:** `Net/WWONetSubsystem` (LAN via OnlineSubsystemNull, `DefaultPlatformService=Null`):
   `Host(Map)` (create LAN session, reopen map `?listen`), `FindAndJoin()`, `JoinAddress(ip)`,
-  `Leave()`. Command line: `-WWOHost`, `-WWOJoin` (LAN search), `-WWOJoin=<ip>`; handled once from
+  `LeaveToTitle()`. Command line: `-WWOHost`, `-WWOJoin` (LAN search), `-WWOJoin=<ip>`; handled once from
   `AWWOPlayerController::BeginPlay`. The launch screen has the buttons now (and Settings > Multiplayer).
 - **Game state:** `Game/WWOGameState` replicates the wave line; the HUD reads it. Game mode binds
   every player's death, loses only when nobody is up, spawns enemies away from all players.
